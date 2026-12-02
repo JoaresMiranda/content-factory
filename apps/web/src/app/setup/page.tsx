@@ -8,7 +8,12 @@ const errors: Record<string, string> = {
   configuration: 'Configure Supabase, a chave de serviço no ambiente do servidor e BOOTSTRAP_MASTER_EMAIL antes de concluir o setup.',
   identity: 'Entre com a conta Google verificada configurada em BOOTSTRAP_MASTER_EMAIL.',
   name: 'Informe um nome com pelo menos 2 caracteres.',
-  database: 'A atualização multi-channel do banco ainda não está disponível. Aplique e valide as migrations no Supabase antes de concluir a configuração inicial.',
+  database: 'Não foi possível concluir a configuração no banco. Verifique as permissões da chave de serviço no Supabase e tente novamente.',
+  'workspace-read': 'O servidor não conseguiu consultar os workspaces. Confira as permissões da chave de serviço no Supabase.',
+  'workspace-create': 'O servidor não conseguiu criar o workspace inicial. Confira a migration de permissões de bootstrap no Supabase.',
+  'setup-read': 'O servidor não conseguiu consultar o estado da configuração inicial no Supabase.',
+  'profile-update': 'O servidor não conseguiu atualizar o perfil do usuário Master. Confira a migration de permissões de bootstrap no Supabase.',
+  'setup-complete': 'O banco recusou a conclusão do setup. Confira a função complete_workspace_setup e as migrations aplicadas no Supabase.',
   workspace: 'Há mais de um workspace sem setup concluído. A escolha do workspace precisa ser resolvida pelo operador.',
   complete: 'A configuração já foi concluída. Entre com uma conta autorizada.',
 };
