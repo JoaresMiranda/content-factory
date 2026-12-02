@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 
 type ChannelRole = Database['public']['Enums']['channel_member_role'];
-type ContentContextResult = { error: string } | {
+type ContentContextResult = { error: string; isMaster?: boolean } | {
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>;
   user: User;
   workspaceId: string;
@@ -23,15 +23,18 @@ export async function getContentContext(): Promise<ContentContextResult> {
   if (!supabase) return { error: 'Supabase não está configurado.' as const };
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Sessão expirada. Entre novamente.' as const };
-  const [{ data: channels, error: channelsError }, { data: workspaces }, { data: masters }] = await Promise.all([
+  const bootstrapMatches = Boolean(process.env.BOOTSTRAP_MASTER_EMAIL && user.email?.toLowerCase() === process.env.BOOTSTRAP_MASTER_EMAIL.trim().toLowerCase());
+  const { data: masters, error: mastersError } = await supabase.from('workspace_setup').select('workspace_id,master_user_id').eq('master_user_id', user.id);
+  if (bootstrapMatches && mastersError) redirect('/setup?error=database');
+  if (mastersError) return { error: 'Não foi possível validar o usuário master. Confira as migrations multi-channel e a configuração de BOOTSTRAP_MASTER_EMAIL no ambiente de produção.' };
+  const isMaster = (masters ?? []).some((setup) => setup.master_user_id === user.id);
+  if (bootstrapMatches && !isMaster) redirect('/setup');
+  const [{ data: channels, error: channelsError }, { data: workspaces }] = await Promise.all([
     supabase.from('channels').select('id,workspace_id,name,status').order('name'),
     supabase.from('workspaces').select('id,name').order('created_at'),
-    supabase.from('workspace_setup').select('workspace_id,master_user_id').eq('master_user_id', user.id),
   ]);
-  if (channelsError) return { error: 'Não foi possível validar os canais autorizados.' };
+  if (channelsError) return { error: 'Não foi possível consultar canais. Confirme que as migrations multi-channel foram aplicadas e que BOOTSTRAP_MASTER_EMAIL está configurado na Vercel.', isMaster };
   const visibleChannels = channels ?? [];
-  const isMaster = (masters ?? []).some((setup) => setup.master_user_id === user.id);
-  if (!isMaster && process.env.BOOTSTRAP_MASTER_EMAIL && user.email?.toLowerCase() === process.env.BOOTSTRAP_MASTER_EMAIL.trim().toLowerCase()) redirect('/setup');
   const cookieStore = await cookies();
   const requestedChannelId = cookieStore.get('cf_channel_id')?.value;
   let selectedChannel = visibleChannels.find((channel) => channel.id === requestedChannelId);

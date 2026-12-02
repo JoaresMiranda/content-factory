@@ -79,6 +79,7 @@ Use `.env.example` como referência para a aplicação web. Cadastre os mesmos n
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave publicável/anon para operações sujeitas a RLS. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Chave de servidor para callbacks OAuth, jobs protegidos e operações administrativas. Nunca exponha ao navegador. |
+| `BOOTSTRAP_MASTER_EMAIL` | Gmail verificado que pode concluir o bootstrap inicial como master; manter server-side. |
 | `CRON_SECRET` | Protege os endpoints de cron. |
 | `OAUTH_STATE_SECRET` | Assina o estado dos fluxos OAuth. |
 | `OAUTH_TOKEN_ENCRYPTION_KEY` | Criptografa tokens OAuth armazenados; use 32 bytes em hexadecimal ou Base64. |

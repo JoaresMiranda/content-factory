@@ -6,7 +6,7 @@ import { getContentContext } from '@/lib/domains/content';
 export async function AdminShell({ title, description, activePath, children, actions }: { title: string; description: string; activePath: string; children: ReactNode; actions?: ReactNode }) {
   const ctx = await getContentContext();
   const channels = 'error' in ctx ? [] : ctx.channels;
-  const isMaster = 'error' in ctx ? false : ctx.isMaster;
+  const isMaster = 'error' in ctx ? Boolean(ctx.isMaster) : ctx.isMaster;
   const activeChannel = 'error' in ctx ? null : channels.find((channel) => channel.id === ctx.channelId);
   return <div className="flex min-h-screen"><Sidebar activePath={activePath} channels={channels} currentChannelId={activeChannel?.id} isMaster={isMaster} /><main className="min-w-0 flex-1 px-5 py-6 md:px-10 md:py-8">
     <div className="mb-6 flex items-center justify-between md:hidden"><a href="/" className="font-bold">Content Factory</a><form action={signOut}><button className="text-sm font-medium text-slate-500">Sair da conta</button></form></div>

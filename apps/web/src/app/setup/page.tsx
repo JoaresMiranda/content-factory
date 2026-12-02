@@ -8,7 +8,7 @@ const errors: Record<string, string> = {
   configuration: 'Configure Supabase, a chave de serviço no ambiente do servidor e BOOTSTRAP_MASTER_EMAIL antes de concluir o setup.',
   identity: 'Entre com a conta Google verificada configurada em BOOTSTRAP_MASTER_EMAIL.',
   name: 'Informe um nome com pelo menos 2 caracteres.',
-  database: 'Não foi possível concluir a configuração. Confira o schema e as migrations aplicadas.',
+  database: 'A atualização multi-channel do banco ainda não está disponível. Aplique e valide as migrations no Supabase antes de concluir a configuração inicial.',
   workspace: 'Há mais de um workspace sem setup concluído. A escolha do workspace precisa ser resolvida pelo operador.',
   complete: 'A configuração já foi concluída. Entre com uma conta autorizada.',
 };
@@ -21,6 +21,8 @@ export default async function InitialSetupPage({ searchParams }: { searchParams:
   if (!user) redirect('/login');
   const admin = createAdminClient();
   if (!admin || !process.env.BOOTSTRAP_MASTER_EMAIL) return <main className="grid min-h-screen place-items-center px-5"><div className="max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">{errors.configuration}</div></main>;
+  const { error: schemaError } = await admin.from('workspace_setup').select('workspace_id').limit(1);
+  if (schemaError) return <main className="grid min-h-screen place-items-center px-5"><div className="max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950" role="alert">{errors.database}</div></main>;
   const { data: workspaces } = await admin.from('workspaces').select('id').limit(2);
   if (workspaces?.length === 1) {
     const { data: setup } = await admin.from('workspace_setup').select('setup_completed').eq('workspace_id', workspaces[0].id).maybeSingle();

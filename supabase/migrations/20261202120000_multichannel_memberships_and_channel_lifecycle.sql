@@ -84,42 +84,6 @@ $$;
 revoke all on function public.complete_workspace_setup(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.complete_workspace_setup(uuid, uuid, text) to service_role;
 
-create or replace function public.accept_user_invitation(p_token_hash text, p_user_id uuid, p_email text)
-returns uuid language plpgsql security definer set search_path = '' as $$
-declare v_invitation public.user_invitations%rowtype; v_user auth.users%rowtype; v_link record;
-begin
-  if auth.role() <> 'service_role' then raise exception 'Service role required'; end if;
-  select * into v_user from auth.users where id = p_user_id for update;
-  if not found or v_user.email_confirmed_at is null or lower(v_user.email) <> lower(trim(p_email))
-    or not exists (select 1 from auth.identities i where i.user_id = p_user_id and i.provider = 'google') then
-    raise exception 'A verified Google identity is required';
-  end if;
-  select * into v_invitation from public.user_invitations where token_hash = p_token_hash for update;
-  if not found then raise exception 'Invitation not found'; end if;
-  if v_invitation.status <> 'pending' then raise exception 'Invitation is no longer pending'; end if;
-  if v_invitation.expires_at <= now() then
-    update public.user_invitations set status = 'expired', updated_at = now() where id = v_invitation.id;
-    insert into public.audit_logs(workspace_id, actor_user_id, action, resource_type, resource_id, result, reason)
-      values (v_invitation.workspace_id, p_user_id, 'invitation.accept_blocked', 'invitation', v_invitation.id::text, 'blocked', 'Invitation expired');
-    return null;
-  end if;
-  if lower(v_invitation.email) <> lower(trim(p_email)) then raise exception 'Google account does not match the invitation'; end if;
-  if not exists (select 1 from public.invitation_channels where invitation_id = v_invitation.id) then raise exception 'Invitation has no channel grants'; end if;
-  for v_link in select channel_id, workspace_id, role from public.invitation_channels where invitation_id = v_invitation.id loop
-    insert into public.channel_members(workspace_id, channel_id, user_id, role, status, invited_by, invited_at, accepted_at)
-      values (v_link.workspace_id, v_link.channel_id, p_user_id, v_link.role, 'active', v_invitation.invited_by, v_invitation.created_at, now())
-      on conflict (channel_id, user_id) do update set role = excluded.role, status = 'active', invited_by = excluded.invited_by,
-        invited_at = excluded.invited_at, accepted_at = now(), updated_at = now();
-  end loop;
-  update public.user_invitations set status = 'accepted', accepted_by = p_user_id, accepted_at = now(), updated_at = now() where id = v_invitation.id;
-  insert into public.audit_logs(workspace_id, actor_user_id, action, resource_type, resource_id, result)
-    values (v_invitation.workspace_id, p_user_id, 'invitation.accepted', 'invitation', v_invitation.id::text, 'success');
-  return v_invitation.workspace_id;
-end;
-$$;
-revoke all on function public.accept_user_invitation(text, uuid, text) from public, anon, authenticated;
-grant execute on function public.accept_user_invitation(text, uuid, text) to service_role;
-
 create table public.user_invitations (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
@@ -196,6 +160,42 @@ create table public.audit_logs (
 );
 create index audit_logs_workspace_created_idx on public.audit_logs(workspace_id, created_at desc);
 create index audit_logs_channel_created_idx on public.audit_logs(channel_id, created_at desc);
+
+create or replace function public.accept_user_invitation(p_token_hash text, p_user_id uuid, p_email text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_invitation public.user_invitations%rowtype; v_user auth.users%rowtype; v_link record;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service role required'; end if;
+  select * into v_user from auth.users where id = p_user_id for update;
+  if not found or v_user.email_confirmed_at is null or lower(v_user.email) <> lower(trim(p_email))
+    or not exists (select 1 from auth.identities i where i.user_id = p_user_id and i.provider = 'google') then
+    raise exception 'A verified Google identity is required';
+  end if;
+  select * into v_invitation from public.user_invitations where token_hash = p_token_hash for update;
+  if not found then raise exception 'Invitation not found'; end if;
+  if v_invitation.status <> 'pending' then raise exception 'Invitation is no longer pending'; end if;
+  if v_invitation.expires_at <= now() then
+    update public.user_invitations set status = 'expired', updated_at = now() where id = v_invitation.id;
+    insert into public.audit_logs(workspace_id, actor_user_id, action, resource_type, resource_id, result, reason)
+      values (v_invitation.workspace_id, p_user_id, 'invitation.accept_blocked', 'invitation', v_invitation.id::text, 'blocked', 'Invitation expired');
+    return null;
+  end if;
+  if lower(v_invitation.email) <> lower(trim(p_email)) then raise exception 'Google account does not match the invitation'; end if;
+  if not exists (select 1 from public.invitation_channels where invitation_id = v_invitation.id) then raise exception 'Invitation has no channel grants'; end if;
+  for v_link in select channel_id, workspace_id, role from public.invitation_channels where invitation_id = v_invitation.id loop
+    insert into public.channel_members(workspace_id, channel_id, user_id, role, status, invited_by, invited_at, accepted_at)
+      values (v_link.workspace_id, v_link.channel_id, p_user_id, v_link.role, 'active', v_invitation.invited_by, v_invitation.created_at, now())
+      on conflict (channel_id, user_id) do update set role = excluded.role, status = 'active', invited_by = excluded.invited_by,
+        invited_at = excluded.invited_at, accepted_at = now(), updated_at = now();
+  end loop;
+  update public.user_invitations set status = 'accepted', accepted_by = p_user_id, accepted_at = now(), updated_at = now() where id = v_invitation.id;
+  insert into public.audit_logs(workspace_id, actor_user_id, action, resource_type, resource_id, result)
+    values (v_invitation.workspace_id, p_user_id, 'invitation.accepted', 'invitation', v_invitation.id::text, 'success');
+  return v_invitation.workspace_id;
+end;
+$$;
+revoke all on function public.accept_user_invitation(text, uuid, text) from public, anon, authenticated;
+grant execute on function public.accept_user_invitation(text, uuid, text) to service_role;
 
 alter table public.channels
   add column status text not null default 'active' check (status in ('active', 'archived')),

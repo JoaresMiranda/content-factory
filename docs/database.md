@@ -28,7 +28,7 @@ O modelo alvo possui dois tipos de usuário: master e padrão. Master cria canai
 
 A migration `supabase/migrations/20261125180142_sprint_03_research.sql` cria `research_runs` com RLS por workspace, leitura para membros e escrita de owner/admin/editor. Também acrescenta score editorial, justificativa, evidências e referência à execução de pesquisa em `topics`. O vínculo composto impede cruzar workspaces. A migration foi aplicada ao projeto remoto; `packages/database/src/types.ts` foi regenerado a partir do schema resultante.
 
-A migration `supabase/migrations/20261125181713_sprint_04_scripts.sql` cria `scripts`, `script_versions`, `script_scenes` e `script_generation_runs`, com vínculos compostos de workspace e políticas de leitura para membros. Escritas são executadas por RPCs autorizadas por role e workspace; clientes autenticados não recebem grant de escrita direta nestas tabelas. `begin_script_generation` bloqueia execuções simultâneas por pauta; `create_script_version` cria de forma atômica a versão imutável e suas cenas; `decide_script_version` controla transições e grava a decisão editorial.
+A migration `supabase/migrations/20261125183809_sprint_04_scripts.sql` cria `scripts`, `script_versions`, `script_scenes` e `script_generation_runs`, com vínculos compostos de workspace e políticas de leitura para membros. Escritas são executadas por RPCs autorizadas por role e workspace; clientes autenticados não recebem grant de escrita direta nestas tabelas. `begin_script_generation` bloqueia execuções simultâneas por pauta; `create_script_version` cria de forma atômica a versão imutável e suas cenas; `decide_script_version` controla transições e grava a decisão editorial.
 
 A migration `supabase/migrations/20261125185157_sprint_05_media_and_voice.sql` adiciona `media_assets` com canal, tipo, caminho de Storage, MIME, tamanho e metadados obrigatórios de origem, licença e autoria. `scene_media_assets` permite um asset visual substituível por cena, com chave estrangeira composta de workspace. O bucket `content-factory-media` é privado, limita uploads a 50 MB e restringe MIME a imagens, vídeo e áudio MP3. Policies de `storage.objects` limitam leitura a membros e gravação a owner/admin/editor pelo primeiro segmento UUID do caminho. As cenas passam a guardar a voz, velocidade entre 0,7 e 1,2 e referência ao áudio gerado.
 
@@ -46,10 +46,18 @@ As migrations `20261125193709_sprint_07_youtube_publications.sql` e `20261125194
 
 As migrations `20261125212622_sprint_08_analytics.sql` e `20261125212917_sprint_08_analytics_fk_indexes.sql` criam `video_metrics`, snapshots diários dos números por publicação. RLS e escrita seguem o modelo legado até o cutover coordenado descrito pelas migrations multi-channel abaixo.
 
-## Evolução multi-channel pendente de aplicação
+## Evolução multi-channel aplicada
 
 `20261202113000_scope_sources_to_channels.sql` duplica fontes compartilhadas por canal e remapeia referências; fontes sem relação que permita inferir o canal permanecem sem canal, preservadas para revisão pelo master.
 
-`20261202120000_multichannel_memberships_and_channel_lifecycle.sql` cria estado de setup/master, `channel_members`, convites, auditoria, estados active/archived, constraints compostas, políticas RLS/Storage, triggers de bloqueio e RPCs de arquivar/restaurar/excluir canal vazio. Também altera RPCs de geração/produção para validar o papel do canal. As policies legadas são removidas somente quando o conjunto esperado é identificado; policy desconhecida faz a migration abortar. Ainda é necessário validar o SQL em PostgreSQL, comparar policies reais e testar concorrência/RLS antes de aplicar.
+`20261202120000_multichannel_memberships_and_channel_lifecycle.sql` cria estado de setup/master, `channel_members`, convites, auditoria, estados active/archived, constraints compostas, políticas RLS/Storage, triggers de bloqueio e RPCs de arquivar/restaurar/excluir canal vazio. Também altera RPCs de geração/produção para validar o papel do canal. As policies legadas são removidas somente quando o conjunto esperado é identificado; policy desconhecida faz a migration abortar.
 
-Não execute `db reset` em produção. O ambiente atual não dispõe de Supabase CLI e o daemon Docker local está parado; migrations, constraints e policies ainda não tiveram execução SQL real. Veja [plano de rollback](rollback-plan.md) antes de qualquer aplicação.
+Não execute `db reset` em produção. O Supabase CLI está instalado e autenticado. A URL de Session Pooler Supabase (IPv4) é necessária para acessar o banco nesta rede.
+
+O histórico remoto registra a migration de scripts como `20261125183809`. O schema remoto contém as tabelas, funções e policies públicas esperadas dessa migration; o arquivo local foi renomeado para alinhar com a versão registrada no Supabase, sem reaplicar ou alterar schema remoto.
+
+Validação local em 2026-12-02: `supabase db reset` aplicou todas as 17 migrations em um banco limpo; a primeira execução encontrou uma referência a `user_invitations` antes da criação da tabela. A função `accept_user_invitation` foi movida para depois das tabelas que utiliza, e a reaplicação local passou. `supabase migration list` local confirmou todas as 17 versões alinhadas. Lint, typecheck, testes existentes e build do monorepo também passaram.
+
+Aplicação remota em 2026-12-02: as duas migrations multi-channel foram aplicadas pelo Supabase CLI via Session Pooler após backup de dados públicos. A lista final confirmou as 17 versões locais e remotas alinhadas. A verificação funcional de login Google, bootstrap master, gestão de canais/usuários e isolamento RLS ainda deve ser feita no deployment da aplicação.
+
+Veja [plano de rollback](rollback-plan.md) para diagnóstico e recuperação de produção.

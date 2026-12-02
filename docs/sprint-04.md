@@ -12,7 +12,7 @@
 
 ## Segurança e banco
 
-Migration `20261125181713_sprint_04_scripts.sql` cria `scripts`, `script_versions`, `script_scenes` e `script_generation_runs`, todas com RLS, vínculo composto de workspace e grants de leitura. A reserva idempotente, criação atômica de script/versão/cenas e decisões editoriais são feitas por RPCs que verificam a role owner/admin/editor e o workspace da pauta. As credenciais OpenAI continuam somente no servidor.
+Migration `20261125183809_sprint_04_scripts.sql` cria `scripts`, `script_versions`, `script_scenes` e `script_generation_runs`, todas com RLS, vínculo composto de workspace e grants de leitura. A reserva idempotente, criação atômica de script/versão/cenas e decisões editoriais são feitas por RPCs que verificam a role owner/admin/editor e o workspace da pauta. As credenciais OpenAI continuam somente no servidor.
 
 ## Custo e configuração
 
