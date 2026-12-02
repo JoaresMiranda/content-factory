@@ -75,6 +75,7 @@ Use `.env.example` como referência para a aplicação web. Cadastre os mesmos n
 
 | Variável | Uso |
 | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Origem pública fixa do app; em produção, usar o domínio de produção do Vercel. |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave publicável/anon para operações sujeitas a RLS. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Chave de servidor para callbacks OAuth, jobs protegidos e operações administrativas. Nunca exponha ao navegador. |

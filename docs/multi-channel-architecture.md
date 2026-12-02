@@ -6,7 +6,7 @@
 
 `workspace` representa a instalação/tenant do Content Factory. Cada workspace pode ter vários `channels`, que são unidades editoriais e administrativas independentes. O workspace mantém identidade genérica; nome, idioma, fuso, categorias, fontes, integrações e preferências editoriais pertencem ao canal quando aplicável. Não há canal ou nicho inicial embutido no produto.
 
-O master tem visão e administração do workspace. Usuários operacionais recebem acesso explícito a um ou mais canais através de `channel_members`; cada canal pode atribuir papel diferente ao mesmo usuário. A interface permite selecionar apenas entre canais autorizados. A seleção não substitui a checagem de autorização no servidor.
+O master cria canais e usuários, atribui um ou mais canais e pode administrar o workspace inteiro. O usuário padrão recebe uma linha `channel_members` para cada canal autorizado e administra integralmente esses canais; não cria usuários nem canais. A interface permite selecionar apenas entre canais autorizados. A seleção não substitui a checagem de autorização no servidor.
 
 ## Dados e relacionamentos
 

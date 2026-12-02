@@ -8,23 +8,23 @@ O Content Factory usará Supabase Auth com Google como único método de login i
 
 O OAuth usado para autenticar no produto é separado das conexões YouTube/TikTok. O login deve pedir somente os scopes de identidade necessários (`openid`, `email`, `profile`); as integrações de canal mantêm seus próprios client IDs, scopes, tokens, callbacks e controles de reconexão. Não reutilizar refresh token ou credenciais do YouTube como sessão do Content Factory.
 
+`NEXT_PUBLIC_SITE_URL` define a origem dos callbacks e links de convite. Em produção, deve conter o domínio fixo de produção, sem caminho, por exemplo `https://content-factory-teal.vercel.app`. O Supabase Auth deve usar essa origem como Site URL e permitir exatamente `/auth/callback` nessa origem; para desenvolvimento, permitir também `http://localhost:3000/auth/callback`. Não usar URL de preview do Vercel como endereço estável. O callback sem `code` e falhas de troca do código são apresentados separadamente no login.
+
 Não existe campo de senha no perfil da aplicação. O provider de senha deve deixar de aceitar novos logins quando o fluxo Google for validado. Isso não equivale a apagar hashes legados em `auth.users`; validar em staging qual procedimento suportado pelo Supabase preserva os UIDs. Não alterar tabelas internas de Auth diretamente.
 
 ## Modelo de autorização
 
 - `workspace` é o tenant e contém os canais.
-- `master` administra o workspace, cria canais e distribui convites/acessos. Deve existir exatamente um master ativo por workspace, com transferência explícita e auditada.
+- `master` administra o workspace, cria canais e usuários, atribui os canais autorizados a cada usuário e pode administrar todos os canais. Deve existir exatamente um master ativo por workspace, com transferência explícita e auditada.
 - `channel_members` concede a cada usuário acesso somente aos canais atribuídos.
-- `channel_admin` administra usuários e configuração dos próprios canais; não pode criar/promover master nem acessar outros canais.
-- `editor` executa operações editoriais autorizadas no canal.
-- `viewer` lê dados permitidos do canal.
+- Usuário padrão tem papel `channel_admin` nos canais atribuídos e administra integralmente esses canais; não cria usuários ou canais e não acessa outros canais.
 - Usuário autenticado sem convite aceito, perfil ativo e membership do canal não acessa dados daquele canal.
 
-Os papéis são validados no servidor e no banco. O código local adiciona o contexto do canal e restringe convites ao conjunto de canais autorizados. A migration troca as políticas e inclui bloqueios para operações em canais arquivados. A validação de RLS e RPC ainda depende de um banco local/ambiente de staging; não trate essa camada como verificada até o teste real.
+Os dois tipos de usuário são master e padrão. O papel legado `workspace_role` permanece somente para compatibilidade histórica; não concede privilégios na arquitetura nova. Todos os memberships antigos com acesso a canais são migrados como usuário padrão nesses canais existentes, nunca como master. O servidor permite apenas ao master criar convites, e a RLS concede ao usuário padrão acesso às linhas dos canais atribuídos. A validação de RLS e RPC ainda depende de um banco local/ambiente de staging; não trate essa camada como verificada até o teste real.
 
 ## Convites
 
-O convite contém e-mail normalizado, expiração, estado e as atribuições de canal/papel aprovadas. No primeiro login Google, comparar o e-mail verificado da identidade com o convite, consumir o convite atomicamente e criar os memberships previstos. Conta sem convite não vira membro por existir no Supabase Auth. Para convite por link/e-mail, preferir fluxo Google mais registro próprio de convite; não usar uma API que force criação de senha sem validar o comportamento desejado.
+O convite contém e-mail normalizado, expiração, estado e as atribuições aos canais escolhidos pelo master. No primeiro login Google, comparar o e-mail verificado da identidade com o convite, consumir o convite atomicamente e criar memberships `channel_admin` nos canais selecionados. Conta sem convite não vira membro por existir no Supabase Auth. Para convite por link/e-mail, preferir fluxo Google mais registro próprio de convite; não usar uma API que force criação de senha sem validar o comportamento desejado.
 
 O fluxo local gera token aleatório, armazena somente SHA-256 e consome o convite por RPC de service role após login Google verificado. Convites aceitos são de uso único e expiram em sete dias. O comportamento ainda requer teste integrado em staging, inclusive revogação e identidade conflitante.
 

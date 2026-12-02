@@ -1582,7 +1582,7 @@ export type Database = {
       }
     }
     Enums: {
-      channel_member_role: "channel_admin" | "editor" | "viewer"
+      channel_member_role: "channel_admin"
       channel_member_status: "invited" | "active" | "suspended"
       invitation_status: "pending" | "accepted" | "revoked" | "expired"
       media_asset_kind: "image" | "video" | "audio"
@@ -1753,7 +1753,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      channel_member_role: ["channel_admin", "editor", "viewer"],
+      channel_member_role: ["channel_admin"],
       channel_member_status: ["invited", "active", "suspended"],
       invitation_status: ["pending", "accepted", "revoked", "expired"],
       media_asset_kind: ["image", "video", "audio"],

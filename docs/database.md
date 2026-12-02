@@ -16,7 +16,7 @@ Chaves estrangeiras compostas impedem vincular canais, categorias, fontes ou pau
 
 ## Autorização
 
-Membros autenticados leem dados apenas dos workspaces dos quais participam. Owner/admin gerenciam canais e categorias. Owner/admin/editor gerenciam fontes, pautas e vínculos. Viewer não tem operações de escrita. As tabelas estão em RLS e não usam `USING (true)`. As Server Actions também verificam sessão e papel; as policies continuam sendo a barreira efetiva no PostgreSQL/PostgREST.
+O modelo alvo possui dois tipos de usuário: master e padrão. Master cria canais e usuários, escolhe os canais atribuídos e administra todos os canais. Usuário padrão recebe `channel_admin` somente nos canais concedidos e administra esses canais, sem criar canais ou usuários. Uma conta autenticada sem vínculo não acessa dados. As policies channel-scoped substituem as regras workspace-wide durante o cutover autorizado; até então, o banco remoto continua com a autorização antiga descrita no histórico das migrations seguintes.
 
 ## Estados da pauta
 

@@ -12,13 +12,13 @@
 
 ## Matriz de acesso proposta
 
-| Recurso | Master | Channel admin | Editor | Viewer | Sem membership |
-| --- | --- | --- | --- | --- | --- |
-| Setup e gestão global do workspace | administrar | sem acesso | sem acesso | sem acesso | negar |
-| Criar/remover canais | administrar | sem acesso global | sem acesso | sem acesso | negar |
-| Dados do canal atribuído | administrar | administrar | operar conteúdo | leitura | negar |
-| Membros/convites do canal | administrar | gerir somente seu canal, sem promover master | sem gestão | sem gestão | negar |
-| Segredos OAuth e sessões de upload | via fluxo de servidor validado | via fluxo validado e escopado | sem acesso direto | sem acesso | negar |
+| Recurso | Master | Usuário padrão atribuído | Sem membership |
+| --- | --- | --- | --- |
+| Setup e gestão global do workspace | administrar | sem acesso | negar |
+| Criar/remover canais | administrar | sem acesso | negar |
+| Dados do canal atribuído | administrar todos | administrar o canal | negar |
+| Criar usuários e atribuir canais | administrar | sem acesso | negar |
+| Segredos OAuth e sessões de upload | via fluxo de servidor validado | via fluxo validado e escopado | negar |
 
 Formalizar permissões de cada transição de estado durante a implementação. RLS não substitui regras de negócio de aprovação/publicação.
 
@@ -41,7 +41,7 @@ Worker, cron, OAuth callback e administração podem precisar de service role. A
 - Testes negativos cross-channel em SELECT, INSERT, UPDATE, DELETE, RPC e Storage.
 - Revogação de membership efetiva em nova solicitação, sem depender de esconder controles.
 - Nenhuma policy `USING (true)` nem policy antiga por workspace que amplie acesso.
-- Usuário Auth sem convite não alcança dados; viewer não altera; admin de canal A não alcança B.
+- Usuário Auth sem convite não alcança dados; usuário padrão de canal A não alcança B nem pode criar usuários/canais.
 - Auditoria de todas as funções `SECURITY DEFINER`, grants e endpoints que usam service role.
 
 ## Referências

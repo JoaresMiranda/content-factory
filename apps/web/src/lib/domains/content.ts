@@ -31,6 +31,7 @@ export async function getContentContext(): Promise<ContentContextResult> {
   if (channelsError) return { error: 'Não foi possível validar os canais autorizados.' };
   const visibleChannels = channels ?? [];
   const isMaster = (masters ?? []).some((setup) => setup.master_user_id === user.id);
+  if (!isMaster && process.env.BOOTSTRAP_MASTER_EMAIL && user.email?.toLowerCase() === process.env.BOOTSTRAP_MASTER_EMAIL.trim().toLowerCase()) redirect('/setup');
   const cookieStore = await cookies();
   const requestedChannelId = cookieStore.get('cf_channel_id')?.value;
   let selectedChannel = visibleChannels.find((channel) => channel.id === requestedChannelId);
@@ -38,10 +39,9 @@ export async function getContentContext(): Promise<ContentContextResult> {
   if (!selectedChannel && visibleChannels.length === 1) selectedChannel = visibleChannels[0];
   const workspaceId = selectedChannel?.workspace_id ?? (workspaces ?? [])[0]?.id;
   if (!workspaceId) {
-    if (process.env.BOOTSTRAP_MASTER_EMAIL && user.email?.toLowerCase() === process.env.BOOTSTRAP_MASTER_EMAIL.trim().toLowerCase()) redirect('/setup');
-    return { error: 'Esta conta Google ainda não tem acesso. Peça um convite ao administrador.' };
+    return { error: 'Esta conta Google ainda não tem acesso. Peça ao master um convite com os canais necessários.' };
   }
-  if (!isMaster && visibleChannels.length === 0) return { error: 'Esta conta Google ainda não tem acesso. Peça um convite ao administrador.' };
+  if (!isMaster && visibleChannels.length === 0) return { error: 'Esta conta Google ainda não tem acesso. Peça ao master um convite com os canais necessários.' };
   let channelRole: ChannelRole | null = null;
   if (selectedChannel) {
     const { data: membership } = await supabase.from('channel_members').select('role').eq('channel_id', selectedChannel.id).eq('user_id', user.id).eq('status', 'active').maybeSingle();

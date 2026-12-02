@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export default async function InvitationPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;
-  if (!token || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return <main className="grid min-h-screen place-items-center p-6"><p className="rounded-xl border p-6">Este convite é inválido ou está incompleto. Solicite um novo convite ao administrador.</p></main>;
+  if (!token || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return <main className="grid min-h-screen place-items-center p-6"><p className="rounded-xl border p-6">Este convite é inválido ou está incompleto. Solicite um novo convite ao master.</p></main>;
   const supabase = await createClient();
   const { data: { user } } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
   if (user) redirect(`/invite/accept?token=${encodeURIComponent(token)}`);

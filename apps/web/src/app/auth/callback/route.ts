@@ -7,10 +7,14 @@ function safeNext(value: string | null) {
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
-  if (!code) return NextResponse.redirect(new URL('/login?error=google', request.url));
+  if (!code) return NextResponse.redirect(new URL('/login?error=callback', request.url));
   const supabase = await createClient();
   if (!supabase) return NextResponse.redirect(new URL('/login?error=configuration', request.url));
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return NextResponse.redirect(new URL('/login?error=google', request.url));
+  if (error) {
+    const response = NextResponse.redirect(new URL('/login?error=exchange', request.url));
+    response.cookies.delete('cf_channel_id');
+    return response;
+  }
   return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get('next')), request.url));
 }

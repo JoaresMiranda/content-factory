@@ -38,7 +38,7 @@ Preservação proposta: IDs e histórico ficam; canais legados inativos são mar
 ## Riscos e rollback
 
 - Policies permissivas antigas combinadas por OR anulam novas policies restritas; o cutover precisa trocar todas as policies afetadas em conjunto.
-- A migration de memberships pode dar mais acesso do que o desejado se expandir role workspace-wide para todo canal. O backfill deve ser validado com o proprietário.
+- O modelo aprovado passa a ter apenas master e usuário padrão (administrador dos canais atribuídos). O backfill não promove ninguém a master; memberships antigos, inclusive roles legadas de leitura, passam a ser usuários padrão nos canais existentes. Isso amplia capacidade de escrita para antigos viewers e exige validar a lista de usuários/canais antes do cutover.
 - Constraints cross-channel podem expor dados inconsistentes preexistentes; devem ser adicionadas após relatório de exceções e validação.
 - O bootstrap só será confiável com e-mail configurado no servidor e identidade Google verificada.
 - O worker e rotas administrativas usam service role e exigem validação de canal explícita.

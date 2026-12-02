@@ -2,7 +2,7 @@
 -- Existing workspaces/channels/content are retained. Unexpected RLS policies abort
 -- the migration so an uninspected remote customization is never silently dropped.
 
-create type public.channel_member_role as enum ('channel_admin', 'editor', 'viewer');
+create type public.channel_member_role as enum ('channel_admin');
 create type public.channel_member_status as enum ('invited', 'active', 'suspended');
 create type public.invitation_status as enum ('pending', 'accepted', 'revoked', 'expired');
 
@@ -170,13 +170,12 @@ create table public.channel_members (
 create index channel_members_user_channel_status_idx on public.channel_members(user_id, channel_id, status);
 create index channel_members_workspace_idx on public.channel_members(workspace_id, user_id);
 
--- Carry forward effective access only to channels that existed at migration time.
--- Legacy owner/admin is channel-scoped channel_admin; it does not become master.
+-- Carry forward memberships only to channels that existed at migration time.
+-- The target has one standard role which administers assigned channels. Legacy
+-- owner/admin/editor/viewer all become standard channel admins, never master.
 insert into public.channel_members (workspace_id, channel_id, user_id, role, status, accepted_at)
 select c.workspace_id, c.id, wm.user_id,
-       case when wm.role in ('owner', 'admin') then 'channel_admin'::public.channel_member_role
-            when wm.role = 'editor' then 'editor'::public.channel_member_role
-            else 'viewer'::public.channel_member_role end,
+       'channel_admin'::public.channel_member_role,
        'active'::public.channel_member_status, now()
 from public.workspace_members wm
 join public.channels c on c.workspace_id = wm.workspace_id
@@ -396,28 +395,28 @@ create policy sources_read_channel on public.sources for select to authenticated
   or (channel_id is null and private.is_workspace_master(workspace_id))
 );
 create policy sources_write_channel on public.sources for all to authenticated using (
-  (channel_id is not null and private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
+  (channel_id is not null and private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
   or (channel_id is null and private.is_workspace_master(workspace_id))
 ) with check (
-  (channel_id is not null and private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
+  (channel_id is not null and private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
   or (channel_id is null and private.is_workspace_master(workspace_id))
 );
 create policy source_categories_read_channel on public.source_categories for select to authenticated using (private.can_access_channel(channel_id));
 create policy source_categories_write_channel on public.source_categories for all to authenticated
-  using (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
-  with check (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]));
+  using (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
+  with check (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]));
 create policy topics_read_channel on public.topics for select to authenticated using (private.can_access_channel(channel_id));
 create policy topics_write_channel on public.topics for all to authenticated
-  using (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
-  with check (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]));
+  using (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
+  with check (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]));
 create policy topic_sources_read_channel on public.topic_sources for select to authenticated using (private.can_access_channel(channel_id));
 create policy topic_sources_write_channel on public.topic_sources for all to authenticated
-  using (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
-  with check (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]));
+  using (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
+  with check (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]));
 create policy research_runs_read_channel on public.research_runs for select to authenticated using (private.can_access_channel(channel_id));
 create policy research_runs_write_channel on public.research_runs for all to authenticated
-  using (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
-  with check (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]));
+  using (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
+  with check (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]));
 create policy scripts_read_channel on public.scripts for select to authenticated using (private.can_access_channel(channel_id));
 create policy script_versions_read_channel on public.script_versions for select to authenticated using (
   exists (select 1 from public.scripts s where s.id = script_id and s.workspace_id = workspace_id and private.can_access_channel(s.channel_id))
@@ -430,12 +429,12 @@ create policy script_scenes_read_channel on public.script_scenes for select to a
 );
 create policy media_assets_read_channel on public.media_assets for select to authenticated using (private.can_access_channel(channel_id));
 create policy media_assets_write_channel on public.media_assets for all to authenticated
-  using (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
-  with check (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]));
+  using (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
+  with check (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]));
 create policy scene_media_links_read_channel on public.scene_media_assets for select to authenticated using (private.can_access_channel(channel_id));
 create policy scene_media_links_write_channel on public.scene_media_assets for all to authenticated
-  using (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]))
-  with check (private.can_write_channel(channel_id, array['channel_admin','editor']::public.channel_member_role[]));
+  using (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]))
+  with check (private.can_write_channel(channel_id, array['channel_admin']::public.channel_member_role[]));
 create policy production_jobs_read_channel on public.production_jobs for select to authenticated using (private.can_access_channel(channel_id));
 create policy videos_read_channel on public.videos for select to authenticated using (private.can_access_channel(channel_id));
 create policy platform_accounts_read_channel on public.platform_accounts for select to authenticated using (private.can_access_channel(channel_id));
@@ -455,18 +454,18 @@ create policy media_objects_insert_channel on storage.objects for insert to auth
   and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
   and exists (select 1 from public.channels c where c.workspace_id::text = (storage.foldername(name))[1]
     and c.id::text = (storage.foldername(name))[2]
-    and private.can_write_channel(c.id, array['channel_admin','editor']::public.channel_member_role[]))
+    and private.can_write_channel(c.id, array['channel_admin']::public.channel_member_role[]))
 );
 create policy media_objects_update_channel on storage.objects for update to authenticated using (
   bucket_id = 'content-factory-media' and exists (select 1 from public.media_assets ma where ma.storage_path = name
-    and private.can_write_channel(ma.channel_id, array['channel_admin','editor']::public.channel_member_role[]))
+    and private.can_write_channel(ma.channel_id, array['channel_admin']::public.channel_member_role[]))
 ) with check (
   bucket_id = 'content-factory-media' and exists (select 1 from public.media_assets ma where ma.storage_path = name
-    and private.can_write_channel(ma.channel_id, array['channel_admin','editor']::public.channel_member_role[]))
+    and private.can_write_channel(ma.channel_id, array['channel_admin']::public.channel_member_role[]))
 );
 create policy media_objects_delete_channel on storage.objects for delete to authenticated using (
   bucket_id = 'content-factory-media' and exists (select 1 from public.media_assets ma where ma.storage_path = name
-    and private.can_write_channel(ma.channel_id, array['channel_admin','editor']::public.channel_member_role[]))
+    and private.can_write_channel(ma.channel_id, array['channel_admin']::public.channel_member_role[]))
 );
 
 -- Secrets and resumable upload sessions remain server-only.
@@ -591,7 +590,7 @@ declare v_channel public.channels%rowtype; v_blocker text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into v_channel from public.channels where id = p_channel_id for update;
-  if not found or not private.has_channel_role(v_channel.id, array['channel_admin']::public.channel_member_role[]) then
+  if not found or not private.is_workspace_master(v_channel.workspace_id) then
     raise exception 'Channel not found or insufficient permission';
   end if;
   if exists (select 1 from public.platform_accounts pa where pa.channel_id = p_channel_id) then
@@ -682,7 +681,7 @@ begin
     v_updated := v_definition;
     if v_signature::text like 'begin_script_generation%' or v_signature::text like 'create_script_version%' then
       v_old := 'private.has_workspace_role(v_topic.workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'private.can_write_channel(v_topic.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[])';
+      v_new := 'private.can_write_channel(v_topic.channel_id, array[''channel_admin'']::public.channel_member_role[])';
       v_updated := replace(v_updated, v_old, v_new);
       if v_signature::text like 'create_script_version%' then
         v_updated := replace(v_updated, 'script_id, script_version_id, workspace_id, position, duration_seconds,', 'script_id, script_version_id, workspace_id, channel_id, position, duration_seconds,');
@@ -690,35 +689,35 @@ begin
       end if;
     elsif v_signature::text like 'finish_script_generation%' then
       v_old := 'private.has_workspace_role(v_run.workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'exists (select 1 from public.topics t where t.id = v_run.topic_id and t.workspace_id = v_run.workspace_id and private.can_write_channel(t.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[]))';
+      v_new := 'exists (select 1 from public.topics t where t.id = v_run.topic_id and t.workspace_id = v_run.workspace_id and private.can_write_channel(t.channel_id, array[''channel_admin'']::public.channel_member_role[]))';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'decide_script_version%' then
       v_old := 'private.has_workspace_role(v_workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'exists (select 1 from public.script_versions sv join public.scripts s on s.id = sv.script_id and s.workspace_id = sv.workspace_id where sv.id = p_version_id and private.can_write_channel(s.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[]))';
+      v_new := 'exists (select 1 from public.script_versions sv join public.scripts s on s.id = sv.script_id and s.workspace_id = sv.workspace_id where sv.id = p_version_id and private.can_write_channel(s.channel_id, array[''channel_admin'']::public.channel_member_role[]))';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'begin_scene_voice_generation%' then
       v_old := 'private.has_workspace_role(v_workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'exists (select 1 from public.script_scenes sc join public.scripts s on s.id = sc.script_id and s.workspace_id = sc.workspace_id where sc.id = p_scene_id and private.can_write_channel(s.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[]))';
+      v_new := 'exists (select 1 from public.script_scenes sc join public.scripts s on s.id = sc.script_id and s.workspace_id = sc.workspace_id where sc.id = p_scene_id and private.can_write_channel(s.channel_id, array[''channel_admin'']::public.channel_member_role[]))';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'complete_scene_voice_generation%' then
       v_old := 'private.has_workspace_role(v_scene.workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'exists (select 1 from public.scripts s where s.id = v_scene.script_id and s.workspace_id = v_scene.workspace_id and private.can_write_channel(s.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[]))';
+      v_new := 'exists (select 1 from public.scripts s where s.id = v_scene.script_id and s.workspace_id = v_scene.workspace_id and private.can_write_channel(s.channel_id, array[''channel_admin'']::public.channel_member_role[]))';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'cancel_scene_voice_generation%' then
       v_old := 'private.has_workspace_role(workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'exists (select 1 from public.script_scenes sc join public.scripts s on s.id = sc.script_id and s.workspace_id = sc.workspace_id where sc.id = p_scene_id and sc.workspace_id = workspace_id and private.can_write_channel(s.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[]))';
+      v_new := 'exists (select 1 from public.script_scenes sc join public.scripts s on s.id = sc.script_id and s.workspace_id = sc.workspace_id where sc.id = p_scene_id and sc.workspace_id = workspace_id and private.can_write_channel(s.channel_id, array[''channel_admin'']::public.channel_member_role[]))';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'start_video_production%' then
       v_old := 'private.has_workspace_role(v_version.workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'private.can_write_channel(v_script.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[])';
+      v_new := 'private.can_write_channel(v_script.channel_id, array[''channel_admin'']::public.channel_member_role[])';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'decide_video%' or v_signature::text like 'start_youtube_publication%' then
       v_old := 'private.has_workspace_role(v_video.workspace_id, array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'private.can_write_channel(v_video.channel_id, array[''channel_admin'',''editor'']::public.channel_member_role[])';
+      v_new := 'private.can_write_channel(v_video.channel_id, array[''channel_admin'']::public.channel_member_role[])';
       v_updated := replace(v_updated, v_old, v_new);
     elsif v_signature::text like 'disconnect_platform_account%' then
       v_old := 'private.has_workspace_role(v_account.workspace_id,array[''owner'',''admin'',''editor'']::public.workspace_role[])';
-      v_new := 'private.can_write_channel(v_account.channel_id,array[''channel_admin'',''editor'']::public.channel_member_role[])';
+      v_new := 'private.can_write_channel(v_account.channel_id,array[''channel_admin'']::public.channel_member_role[])';
       v_updated := replace(v_updated, v_old, v_new);
     end if;
     if v_updated = v_definition then raise exception 'Could not replace legacy authorization in %', v_signature; end if;

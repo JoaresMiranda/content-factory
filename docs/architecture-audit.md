@@ -61,12 +61,12 @@ As migrations habilitam RLS nas tabelas de negócio, e as policies não usam `US
 Criar funções privadas com `search_path` fixo e checagens explícitas, por exemplo `is_workspace_master(workspace_id)`, `has_channel_role(channel_id, roles)` e `can_access_channel(channel_id)`. Corrigir policies de:
 
 - `channels`: leitura por master ou membro do canal; escrita por master e channel admin daquele canal, com criação de canal restrita ao master.
-- `categories`, `sources`, `source_categories`, `topics`, `topic_sources`, `research_runs`: leitura pelo canal; escrita conforme papel channel admin/editor; validar que todo vínculo relacionado pertence ao mesmo canal.
+- `categories`, `sources`, `source_categories`, `topics`, `topic_sources`, `research_runs`: leitura e administração pelo usuário padrão somente no canal atribuído; validar que todo vínculo relacionado pertence ao mesmo canal.
 - `scripts`, `script_versions`, `script_generation_runs`, `script_scenes`: leitura/escrita conforme canal e estado da entidade; manter RPCs transacionais, mas substituir checagem de workspace-role por canal-role.
 - `media_assets`, `scene_media_assets` e `storage.objects`: políticas por canal, ação e papel; rever caminho de Storage para conter workspace e canal e validar contra o registro do asset.
-- `production_jobs`, `videos`, `publications`, `video_metrics`: leitura por membership no canal; operações editoriais conforme papéis e transições; FKs/constraints devem bloquear referências cruzadas.
+- `production_jobs`, `videos`, `publications`, `video_metrics`: leitura e administração pelo usuário padrão no canal atribuído; operações continuam sujeitas às transições editoriais e FKs/constraints bloqueiam referências cruzadas.
 - `platform_accounts`: apenas membros do canal autorizado podem ler metadados. `platform_account_secrets` e `publication_upload_sessions` permanecem sem grants para `authenticated`; operações de servidor devem verificar autorização/identidade antes de usar service role.
-- `workspace_members`, `workspace_setup`, convites e logs: acesso global restrito ao master; channel admin pode gerir convites somente para canais em que é admin, sem poder atribuir master ou canais externos.
+- `workspace_members`, `workspace_setup`, convites e logs: acesso global restrito ao master. Somente o master cria usuários e atribui um ou mais canais; usuário padrão não administra usuários.
 - `profiles`: usuário consulta/edita apenas campos próprios de perfil; master recebe apenas os campos administrativos necessários. E-mail verificado e papel não podem ser definidos pelo browser.
 
 Revisar grants e cada função `SECURITY DEFINER`. Como policies PostgreSQL permissivas são combinadas por OR, policies antigas workspace-wide precisam ser removidas na mesma etapa de cutover; adicionar policies channel-scoped sem removê-las não isola os canais.

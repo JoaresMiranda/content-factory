@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Content Factory',
-  description: 'Central de produção do canal Mergulho Curioso.',
+  description: 'Plataforma de administração e produção de conteúdo por canal.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

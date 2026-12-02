@@ -4,11 +4,13 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { getAppOrigin } from './origin';
 
 export async function signInWithGoogle(formData?: FormData) {
   const supabase = await createClient();
   if (!supabase) redirect('/login?error=configuration');
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+  const origin = getAppOrigin();
+  if (!origin) redirect('/login?error=site_url');
   const next = String(formData?.get('next') ?? '/');
   const safeNext = next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/';
   const callback = new URL('/auth/callback', origin);

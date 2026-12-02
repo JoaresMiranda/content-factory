@@ -22,7 +22,7 @@ O plano é incremental e mantém IDs e histórico sempre que possível. Aplicar 
 
 - Criar estado de setup e master somente após escolha confirmada pelo proprietário.
 - Materializar acesso legado em `channel_members` para cada canal que o membro podia acessar no momento da migração; não conceder acesso automático a canais futuros.
-- Mapear roles com prudência. Um único usuário aprovado torna-se master; owner/admin restantes não viram administradores globais. Conceder papel por canal com base no acesso histórico aprovado.
+- O modelo alvo tem dois tipos: master e padrão. Nunca promover usuários legados automaticamente a master. Os memberships existentes são copiados somente para canais já existentes e passam ao papel padrão, que administra os canais atribuídos; revisar essa mudança de capacidade antes do cutover.
 - Para cada fonte utilizada em canais diferentes, criar cópias preservando origem e metadados, gerar mapa por canal e remapear `source_categories` e `topic_sources`.
 - Preencher `channel_id` dos descendentes a partir de relações confiáveis; colocar inconsistências em relatório de reconciliação e não adivinhar canal.
 - Mapear arquivos e vínculos cross-channel; manter objetos antigos até conferência de hashes e referências.
@@ -42,7 +42,7 @@ O plano é incremental e mantém IDs e histórico sempre que possível. Aplicar 
 
 ## Fase 5 — estabilização e limpeza
 
-- Rodar verificação com usuários sem convite, viewer, editor, admin de um canal, admin de outro canal e master.
+- Rodar verificação com usuário sem convite, usuário padrão de um canal, usuário padrão de canais múltiplos e master. Confirmar que usuário padrão não cria canais nem convites e não alcança canais não atribuídos.
 - Monitorar erros de autorização, filas paradas, integridade de mídia e reconciliação. Ter rollback documentado e testado.
 - Depois do período de observação, remover colunas, policies e tabelas legadas apenas se nenhum código, job ou dado depender delas.
 
