@@ -52,12 +52,14 @@ As migrations `20261125212622_sprint_08_analytics.sql` e `20261125212917_sprint_
 
 `20261202120000_multichannel_memberships_and_channel_lifecycle.sql` cria estado de setup/master, `channel_members`, convites, auditoria, estados active/archived, constraints compostas, políticas RLS/Storage, triggers de bloqueio e RPCs de arquivar/restaurar/excluir canal vazio. Também altera RPCs de geração/produção para validar o papel do canal. As policies legadas são removidas somente quando o conjunto esperado é identificado; policy desconhecida faz a migration abortar.
 
+`20261202130000_grant_service_role_multichannel_access.sql` concede ao `service_role` as permissões SQL explícitas usadas pelos fluxos server-side de setup, convites e auditoria. `anon` não recebe acesso a `workspace_setup`; a leitura por `authenticated` continua restrita pela policy `workspace_setup_read_master`.
+
 Não execute `db reset` em produção. O Supabase CLI está instalado e autenticado. A URL de Session Pooler Supabase (IPv4) é necessária para acessar o banco nesta rede.
 
 O histórico remoto registra a migration de scripts como `20261125183809`. O schema remoto contém as tabelas, funções e policies públicas esperadas dessa migration; o arquivo local foi renomeado para alinhar com a versão registrada no Supabase, sem reaplicar ou alterar schema remoto.
 
-Validação local em 2026-12-02: `supabase db reset` aplicou todas as 17 migrations em um banco limpo; a primeira execução encontrou uma referência a `user_invitations` antes da criação da tabela. A função `accept_user_invitation` foi movida para depois das tabelas que utiliza, e a reaplicação local passou. `supabase migration list` local confirmou todas as 17 versões alinhadas. Lint, typecheck, testes existentes e build do monorepo também passaram.
+Validação local em 2026-12-02: `supabase db reset` aplicou todas as 18 migrations em um banco limpo; a primeira execução encontrou uma referência a `user_invitations` antes da criação da tabela. A função `accept_user_invitation` foi movida para depois das tabelas que utiliza, e a reaplicação local passou. A consulta de privilégios confirmou `service_role` com SELECT em `workspace_setup`, `anon` sem SELECT, e INSERT do serviço em convites e auditoria. Lint, typecheck, testes existentes e build do monorepo também passaram antes desta migration corretiva.
 
-Aplicação remota em 2026-12-02: as duas migrations multi-channel foram aplicadas pelo Supabase CLI via Session Pooler após backup de dados públicos. A lista final confirmou as 17 versões locais e remotas alinhadas. A verificação funcional de login Google, bootstrap master, gestão de canais/usuários e isolamento RLS ainda deve ser feita no deployment da aplicação.
+Aplicação remota em 2026-12-02: as duas migrations multi-channel foram aplicadas pelo Supabase CLI via Session Pooler após backup de dados públicos. A lista final confirmou as 17 versões locais e remotas alinhadas. A migration de permissões `20261202130000` foi criada após o log remoto reportar `42501 permission denied for table workspace_setup`; sua aplicação remota ainda está pendente. A verificação funcional de login Google, bootstrap master, gestão de canais/usuários e isolamento RLS deve ser feita após a migration corretiva.
 
 Veja [plano de rollback](rollback-plan.md) para diagnóstico e recuperação de produção.
