@@ -4,7 +4,7 @@
 
 ## Primeiro acesso
 
-Ao iniciar uma instalação nova, solicitar ao responsável o Gmail verificado que será o usuário master inicial. Configurar esse endereço somente em `BOOTSTRAP_MASTER_EMAIL`, como variável server-side e fora do controle do navegador. Uma instalação nova abre um wizard de configuração que confirma a identidade Google autenticada e solicita os dados mínimos do workspace. O wizard cria o workspace, marca o setup como concluído e atribui o papel master de forma atômica. Não cria canal, categorias ou nicho padrão: o master cria canais depois e configura cada um de forma independente.
+Ao iniciar uma instalação nova, solicitar ao responsável o Gmail verificado que será o usuário master inicial. Configurar esse endereço somente em `BOOTSTRAP_MASTER_EMAIL`, como variável server-side e fora do controle do navegador. Uma instalação nova abre um wizard de configuração que confirma a identidade Google autenticada e solicita os dados mínimos do workspace. O wizard cria o workspace, marca o setup como concluído e atribui o papel master de forma atômica. Não cria canal, categorias ou nicho padrão: após o setup, se o Master ainda não tiver canais, entra diretamente na tela **Canais** para criar o primeiro. A tela de seleção só aparece quando existem canais aos quais a conta tem acesso e é necessário escolher um deles.
 
 O master pode convidar usuários padrão por e-mail verificado e escolher previamente um ou mais canais para cada pessoa. Cada usuário padrão poderá administrar os canais atribuídos, mas não poderá criar canais ou convidar outras pessoas. O convite é persistido antes do login; a pessoa autentica com Google e recebe somente as atribuições aprovadas. Não há cadastro público que conceda acesso automaticamente.
 

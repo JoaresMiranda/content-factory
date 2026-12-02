@@ -1,4 +1,5 @@
 import { Activity, BarChart3, Clapperboard, FileCheck2, Lightbulb, ListVideo, Radio } from 'lucide-react';
+import { redirect } from 'next/navigation';
 import { aggregateLatestMetrics, type AnalyticsSnapshot } from '@content-factory/shared';
 import { AdminShell } from '@/components/admin';
 import { getContentContext } from '@/lib/domains/content';
@@ -9,6 +10,7 @@ const format = (value: number | null | undefined) => value == null ? '—' : new
 export default async function DashboardPage() {
   const ctx = await getContentContext();
   if ('error' in ctx) return <AdminShell title="Visão geral" description="Resumo da operação de conteúdo." activePath="/"><p role="status" className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{ctx.error}</p></AdminShell>;
+  if (ctx.isMaster && ctx.channels.length === 0) redirect('/channels');
   if (!ctx.channelId) return <AdminShell title="Bem-vindo ao Content Factory" description="Sua administração global está pronta." activePath="/"><section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6"><Radio className="text-cyan-800" /><h2 className="mt-3 font-semibold">Comece criando o primeiro canal</h2><p className="mt-2 text-sm text-slate-500">Cada canal terá seus próprios dados, membros e integrações.</p><a href="/channels" className="mt-5 inline-flex rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white">Configurar canais</a></section></AdminShell>;
   const [topics, pending, rendering, published, snapshots, accounts, channel] = await Promise.all([
     ctx.supabase.from('topics').select('id', { count: 'exact', head: true }).eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId),
