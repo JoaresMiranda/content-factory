@@ -3,10 +3,13 @@ import { MEDIA_BUCKET } from './media';
 
 export async function listProductions(ctx: ContentContext) {
   const db = ctx.supabase;
+  const scriptsForChannel = await db.from('scripts').select('id,channel_id,topic_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '');
+  if (scriptsForChannel.error) return { error: 'Não foi possível carregar os roteiros deste canal.' };
+  const scriptIds = (scriptsForChannel.data ?? []).map(({ id }) => id);
   const [versionsResult, jobsResult, videosResult] = await Promise.all([
-    db.from('script_versions').select('id,script_id,version_number,status,title,estimated_duration_seconds,created_at').eq('workspace_id', ctx.workspaceId).order('version_number', { ascending: false }).limit(500),
-    db.from('production_jobs').select('id,script_version_id,status,attempts,last_error,created_at,completed_at').eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).limit(100),
-    db.from('videos').select('id,script_version_id,status,video_storage_path,thumbnail_storage_path,duration_seconds,file_size_bytes,created_at,decision_reason').eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).limit(100),
+    scriptIds.length ? db.from('script_versions').select('id,script_id,version_number,status,title,estimated_duration_seconds,created_at').eq('workspace_id', ctx.workspaceId).in('script_id', scriptIds).order('version_number', { ascending: false }).limit(500) : Promise.resolve({ data: [], error: null }),
+    db.from('production_jobs').select('id,script_version_id,status,attempts,last_error,created_at,completed_at').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('created_at', { ascending: false }).limit(100),
+    db.from('videos').select('id,script_version_id,status,video_storage_path,thumbnail_storage_path,duration_seconds,file_size_bytes,created_at,decision_reason').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('created_at', { ascending: false }).limit(100),
   ]);
   if (versionsResult.error || jobsResult.error || videosResult.error) return { error: 'Não foi possível carregar as produções deste workspace.' };
   const versions = versionsResult.data ?? [];
@@ -15,16 +18,16 @@ export async function listProductions(ctx: ContentContext) {
   const latestApproved = [...latestByScript.values()].filter((version) => version.status === 'approved');
   const versionIds = latestApproved.map(({ id }) => id);
   const [scriptsResult, scenesResult] = await Promise.all([
-    db.from('scripts').select('id,channel_id,topic_id').eq('workspace_id', ctx.workspaceId),
-    versionIds.length ? db.from('script_scenes').select('id,script_version_id,position,narration_audio_asset_id').eq('workspace_id', ctx.workspaceId).in('script_version_id', versionIds).order('position') : Promise.resolve({ data: [], error: null }),
+    Promise.resolve(scriptsForChannel),
+    versionIds.length ? db.from('script_scenes').select('id,script_version_id,position,narration_audio_asset_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('script_version_id', versionIds).order('position') : Promise.resolve({ data: [], error: null }),
   ]);
   if (scriptsResult.error || scenesResult.error) return { error: 'Não foi possível conferir os assets das cenas.' };
   const scripts = scriptsResult.data; const scenes = scenesResult.data;
   const sceneIds = (scenes ?? []).map(({ id }) => id);
   const audioIds = (scenes ?? []).flatMap((scene) => scene.narration_audio_asset_id ? [scene.narration_audio_asset_id] : []);
   const [linksResult, audiosResult] = await Promise.all([
-    sceneIds.length ? db.from('scene_media_assets').select('script_scene_id').eq('workspace_id', ctx.workspaceId).in('script_scene_id', sceneIds) : Promise.resolve({ data: [], error: null }),
-    audioIds.length ? db.from('media_assets').select('id').eq('workspace_id', ctx.workspaceId).eq('kind', 'audio').in('id', audioIds) : Promise.resolve({ data: [], error: null }),
+    sceneIds.length ? db.from('scene_media_assets').select('script_scene_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('script_scene_id', sceneIds) : Promise.resolve({ data: [], error: null }),
+    audioIds.length ? db.from('media_assets').select('id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').eq('kind', 'audio').in('id', audioIds) : Promise.resolve({ data: [], error: null }),
   ]);
   if (linksResult.error || audiosResult.error) return { error: 'Não foi possível validar os assets de áudio e vídeo.' };
   const links = linksResult.data; const audios = audiosResult.data;

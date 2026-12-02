@@ -8,9 +8,9 @@ const queryClient = (ctx: ContentContext) => ctx.supabase;
 export async function listScriptOverview(ctx: ContentContext) {
   const db = queryClient(ctx);
   const [{ data: topics, error: topicError }, { data: scripts, error: scriptError }, { data: channels }] = await Promise.all([
-    db.from('topics').select('id,title,channel_id,status').eq('workspace_id', ctx.workspaceId).order('updated_at', { ascending: false }).limit(200),
-    db.from('scripts').select('id,topic_id,channel_id,created_at,updated_at').eq('workspace_id', ctx.workspaceId).order('updated_at', { ascending: false }).limit(200),
-    db.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId),
+    db.from('topics').select('id,title,channel_id,status').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('updated_at', { ascending: false }).limit(200),
+    db.from('scripts').select('id,topic_id,channel_id,created_at,updated_at').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('updated_at', { ascending: false }).limit(200),
+    db.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).eq('id', ctx.channelId ?? ''),
   ]);
   if (topicError || scriptError) return { error: 'Não foi possível carregar roteiros e pautas aprovadas.' };
   const scriptIds = (scripts ?? []).map(({ id }) => id);
@@ -33,7 +33,7 @@ export async function listScriptOverview(ctx: ContentContext) {
 
 export async function loadScript(ctx: ContentContext, scriptId: string, versionId?: string) {
   const db = queryClient(ctx);
-  const { data: script, error } = await db.from('scripts').select('id,topic_id,channel_id,created_at,updated_at').eq('id', scriptId).eq('workspace_id', ctx.workspaceId).maybeSingle();
+  const { data: script, error } = await db.from('scripts').select('id,topic_id,channel_id,created_at,updated_at').eq('id', scriptId).eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').maybeSingle();
   if (error || !script) return { error: 'Roteiro não encontrado neste workspace.' };
   const [{ data: topic }, { data: versions }] = await Promise.all([
     db.from('topics').select('id,title,status,summary,context,workspace_id').eq('id', script.topic_id).eq('workspace_id', ctx.workspaceId).maybeSingle(),
@@ -87,14 +87,14 @@ export async function decideScriptVersion(ctx: ContentContext, versionId: string
 
 export async function generateAndSaveScript(ctx: ContentContext, topicId: string, apiKey: string, model: string) {
   const db = queryClient(ctx);
-  const { data: topic, error } = await db.from('topics').select('id,channel_id,category_id,title,summary,context,reference_url,evidence,status,workspace_id').eq('id', topicId).eq('workspace_id', ctx.workspaceId).maybeSingle();
+  const { data: topic, error } = await db.from('topics').select('id,channel_id,category_id,title,summary,context,reference_url,evidence,status,workspace_id').eq('id', topicId).eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').maybeSingle();
   if (error || !topic) return { error: 'Pauta não encontrada neste workspace.' };
   if (topic.status !== 'approved') return { error: 'A geração de roteiro só está disponível para pautas aprovadas.' };
 
   const [{ data: categories }, { data: links }, { data: sources }, { data: channel }] = await Promise.all([
     db.from('categories').select('id,name').eq('id', topic.category_id ?? '').eq('workspace_id', ctx.workspaceId),
     db.from('topic_sources').select('source_id').eq('topic_id', topic.id).eq('workspace_id', ctx.workspaceId),
-    db.from('sources').select('id,name,url,description').eq('workspace_id', ctx.workspaceId),
+    db.from('sources').select('id,name,url,description').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? ''),
     db.from('channels').select('name,niche').eq('id', topic.channel_id).eq('workspace_id', ctx.workspaceId).maybeSingle(),
   ]);
   const sourceById = new Map((sources ?? []).map((source) => [source.id, source]));

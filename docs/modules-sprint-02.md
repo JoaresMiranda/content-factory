@@ -1,5 +1,7 @@
 # Módulos administrativos — Sprint 02
 
+> **Registro histórico da implementação anterior.** As referências a um canal/nicho e às categorias semeadas abaixo descrevem o estado criado na Sprint 02, não são requisitos do Content Factory futuro. A arquitetura genérica e multi-channel proposta está em [Arquitetura multi-channel](multi-channel-architecture.md); a migração de fontes e memberships está em [Plano de migrations](migration-plan.md).
+
 ## Canais e categorias
 
 Em `/channels`, owner/admin podem criar e editar canais, configurar slug, idioma, país, fuso horário, descrição, nicho e cor principal, além de ativar/desativar sem apagar registros. A mesma área lista e administra categorias editoriais por canal. As categorias iniciais do Mergulho Curioso são semeadas pela migration.

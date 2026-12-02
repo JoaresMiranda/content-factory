@@ -22,7 +22,8 @@ export function MediaUploadForm({ workspaceId, channels }: { workspaceId: string
     setBusy(true);
     try {
       const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180) || 'asset';
-      const storagePath = `${workspaceId}/${crypto.randomUUID()}-${safeFileName}`;
+      const channelId = String(data.get('channelId') ?? '');
+      const storagePath = `${workspaceId}/${channelId}/assets/${crypto.randomUUID()}-${safeFileName}`;
       const { error: uploadError } = await supabase.storage.from(MEDIA_BUCKET).upload(storagePath, file, { contentType: file.type, upsert: false });
       if (uploadError) throw new Error('O upload falhou. Confira o espaço disponível e as políticas do Supabase Storage.');
       data.delete('file'); data.set('storagePath', storagePath); data.set('fileName', file.name.slice(0, 255)); data.set('mimeType', file.type); data.set('fileSize', String(file.size));

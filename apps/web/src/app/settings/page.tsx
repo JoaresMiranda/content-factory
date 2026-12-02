@@ -7,8 +7,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const query = await searchParams; const ctx = await getContentContext();
   if ('error' in ctx) return <AdminShell title="Configurações" description="Conecte canais sociais usando OAuth seguro." activePath="/settings"><Notice error={ctx.error} /></AdminShell>;
   const [{ data: channels }, { data: accounts }] = await Promise.all([
-    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).order('name'),
-    ctx.supabase.from('platform_accounts').select('id,channel_id,platform,display_name,scopes,connection_status,connected_at').eq('workspace_id', ctx.workspaceId).order('platform'),
+    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).eq('id', ctx.channelId ?? ''),
+    ctx.supabase.from('platform_accounts').select('id,channel_id,platform,display_name,scopes,connection_status,connected_at').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('platform'),
   ]);
   const canEdit = ['owner','admin','editor'].includes(ctx.role);
   const youtubeReady = Boolean(getOAuthProviderConfig('youtube'));

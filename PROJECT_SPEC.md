@@ -2,21 +2,13 @@
 
 ## 1. CONTEXTO DO PROJETO
 
-Desenvolver uma aplicação web chamada Content Factory, destinada à pesquisa, criação, produção e publicação automatizada de vídeos curtos para redes sociais.
+Desenvolver uma aplicação web genérica chamada Content Factory, destinada à pesquisa, criação, produção, revisão, publicação e análise de conteúdo audiovisual para redes sociais.
 
-O primeiro canal administrado pela plataforma será:
+O Content Factory não deve possuir nome, nicho, idioma, plataforma, identidade visual, fontes ou credenciais de um canal codificados como padrão global. Cada workspace poderá administrar vários canais independentes, configurados por seus usuários autorizados.
 
-**Nome:** Mergulho Curioso
+**Objetivo:** oferecer uma plataforma extensível de produção audiovisual, com automação assistida por IA e aprovação humana nos pontos editoriais e de publicação definidos para o produto.
 
-**Nicho:** Vida marinha, curiosidades dos oceanos, criaturas extraordinárias, fenômenos submarinos e descobertas científicas.
-
-**Plataformas:** YouTube Shorts e TikTok.
-
-**Idioma:** Português brasileiro.
-
-**Objetivo:** Construir uma plataforma de produção audiovisual automatizada, utilizando inteligência artificial, que permita produzir vídeos originais com mínima intervenção operacional.
-
-O sistema deve começar com um único canal, mas possuir arquitetura preparada para adicionar outros canais no futuro.
+O contexto do canal deverá determinar os dados, configurações, integrações, conteúdo e permissões aplicados em cada operação.
 
 ## 2. STACK OBRIGATÓRIA
 
@@ -114,18 +106,7 @@ Criar um módulo que permita:
 - Registrar fontes e evidências.
 - Aprovar ou rejeitar pautas.
 
-Categorias editoriais:
-
-- Criaturas das profundezas.
-- Tubarões.
-- Polvos e lulas.
-- Bioluminescência.
-- Corais.
-- Fenômenos oceânicos.
-- Recordes marinhos.
-- Descobertas científicas.
-- Animais extraordinários.
-- Ecossistemas submarinos.
+Categorias editoriais e fontes deverão ser configuradas por canal. Não inserir categorias, fontes ou outros dados de um nicho como seeds globais ou requisito da aplicação.
 
 A IA deverá apresentar justificativa e evidências para suas avaliações.
 
@@ -270,6 +251,10 @@ Entidades principais:
 - profiles
 - workspaces
 - workspace_members
+- channel_members
+- user_invitations
+- invitation_channels
+- workspace_setup
 - platform_accounts
 - sources
 - topics
@@ -289,7 +274,9 @@ Utilizar UUID, timestamps, índices, constraints e relacionamentos adequados.
 
 Habilitar RLS em todas as tabelas expostas.
 
-Implementar autorização por workspace e perfil de acesso. Não utilizar políticas genéricas que permitam acesso indiscriminado a todos os usuários autenticados.
+Implementar autorização por workspace, canal e papel. A associação ao workspace, por si só, não concede acesso aos dados editoriais de todos os canais. Não utilizar políticas genéricas que permitam acesso indiscriminado a todos os usuários autenticados.
+
+O papel master é global dentro do workspace. Os demais papéis são atribuídos por canal e podem variar para o mesmo usuário em canais diferentes. Toda operação deve validar o canal ativo no backend e no banco; não confiar em `channel_id` enviado pelo frontend sem verificar a associação e o papel.
 
 Armazenar arquivos no Supabase Storage, mantendo apenas referências e metadados no PostgreSQL.
 
@@ -344,15 +331,23 @@ Menu:
 8. Biblioteca de mídia.
 9. Configurações.
 
-A identidade visual do canal Mergulho Curioso deverá ser configurável separadamente da identidade da aplicação.
+A identidade visual de cada canal deverá ser configurável separadamente da identidade do Content Factory e dos demais canais.
+
+Disponibilizar seletor de canal na navegação principal. O usuário deve ver somente canais autorizados e o canal ativo deve permanecer evidente em todos os módulos. O master também terá uma área global para administrar o workspace, canais, usuários e permissões.
 
 ## 8. SEGURANÇA
 
 - Não expor chaves privadas.
 - Utilizar variáveis de ambiente.
+- Utilizar Supabase Auth com Google OAuth como único método de autenticação. Não oferecer login local por senha, não solicitar senha do usuário e não armazenar senha ou hash de senha em tabelas da aplicação.
+- Exigir autorização/invitação explícita após autenticação Google; autenticação válida não concede acesso a workspaces ou canais.
+- Separar o OAuth do Google para login do OAuth de YouTube e de outras plataformas sociais. Credenciais, callbacks, scopes, finalidade e armazenamento de tokens são independentes.
+- Criar o master inicial por bootstrap atômico e protegido, com apenas um master por workspace; não permitir reivindicação pública baseada somente em ser o primeiro usuário a acessar.
+- Ao iniciar uma instalação nova, solicitar ao responsável o endereço Gmail verificado que será o usuário master inicial. Configurar esse endereço somente em variável de ambiente server-side (`BOOTSTRAP_MASTER_EMAIL`), exigir autenticação Google pela mesma conta e nunca gravar o endereço pessoal em documentação, código versionado, logs ou dados de exemplo.
 - Validar dados com Zod.
 - Implementar autenticação.
 - Implementar autorização.
+- Aplicar autorização por canal em Server Actions, Route Handlers, RLS, Storage e tarefas do worker.
 - Proteger endpoints internos.
 - Validar chamadas Cron.
 - Registrar operações.
@@ -443,6 +438,8 @@ Ao terminar cada sprint, apresentar:
 
 ## 12. PRIMEIRA SOLICITAÇÃO
 
+Esta seção registra o escopo histórico da Sprint 01, já concluída. Não reiniciar o projeto nem tratar a instrução abaixo como a próxima tarefa.
+
 Comece exclusivamente pela SPRINT 01.
 
 Entregue:
@@ -465,3 +462,59 @@ Não implemente ainda pesquisa, geração de roteiros ou renderização.
 Primeiro garanta uma fundação consistente, executável e testada.
 
 Após concluir, aguarde a validação antes de iniciar a SPRINT 02.
+
+## 13. EVOLUÇÃO ARQUITETURAL PÓS-SPRINT 08
+
+As Sprints 01–08 já existem no repositório. A mudança arquitetural descrita em `ARCHITECTURE_CHANGE_REQUEST.md` será uma evolução incremental, sem recriar o monorepo ou remover módulos existentes. Os detalhes auditados, modelo proposto, impactos e plano de migrations estão em:
+
+- [Auditoria e proposta arquitetural](docs/architecture-audit.md)
+- [Autenticação e autorização](docs/authentication-and-authorization.md)
+- [Arquitetura multi-channel](docs/multi-channel-architecture.md)
+- [Configuração inicial e master](docs/initial-setup.md)
+- [Plano de migrations e preservação de dados](docs/migration-plan.md)
+- [Modelo de segurança e RLS](docs/security-model.md)
+- [Configuração de implantação](docs/deployment.md)
+
+O diagnóstico e o plano de migrations foram documentados em `docs/architecture-audit.md`, `docs/migration-plan.md` e `IMPLEMENTATION_MULTI_CHANNEL.md`. A implementação local da evolução arquitetural está em andamento, com migrations aditivas ainda não aplicadas. A autorização de implementação não inclui deploy, cutover ou operação destrutiva em produção. Consulte `IMPLEMENTATION_PROGRESS.md` para o estado verificável, testes executados e gates operacionais.
+
+## Gerenciamento do ciclo de vida dos canais
+
+O Content Factory deverá permitir o gerenciamento do ciclo de vida dos canais, contemplando as operações de exclusão, arquivamento e restauração.
+
+### Canais ativos
+
+Canais ativos aparecem na listagem principal e podem utilizar normalmente as funcionalidades da plataforma, conforme as permissões do usuário.
+
+### Exclusão de canais
+
+A exclusão somente será permitida quando:
+
+- O canal não possuir nenhuma conta externa conectada.
+- O canal não possuir nenhuma atividade ou histórico registrado.
+
+Caso qualquer uma dessas condições não seja atendida, a exclusão deverá ser bloqueada e o sistema deverá orientar o usuário a arquivar o canal.
+
+### Arquivamento
+
+Canais que possuam integrações ou atividades anteriores poderão ser arquivados.
+
+O arquivamento deverá preservar integralmente os dados e históricos, incluindo pautas, roteiros, mídias, vídeos, publicações, métricas e registros de execução.
+
+### Canais arquivados
+
+Deverá existir uma área específica denominada "Canais arquivados", permitindo:
+
+- Consultar os canais arquivados.
+- Visualizar seus dados e históricos em modo somente leitura.
+- Consultar publicações e métricas anteriores.
+- Restaurar um canal, mediante permissão administrativa.
+
+Canais arquivados não poderão receber novas pautas, roteiros, mídias, produções, renderizações ou publicações.
+
+### Restauração
+
+Um canal restaurado deverá retornar à listagem de canais ativos, após validação de suas configurações, permissões e integrações.
+
+### Experiência do usuário
+
+A interface deverá informar claramente quando um canal não puder ser excluído, apresentar o motivo e oferecer o arquivamento como alternativa.

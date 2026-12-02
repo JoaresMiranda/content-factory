@@ -22,9 +22,13 @@ export async function GET(request: Request) {
   const clientId = process.env.YOUTUBE_CLIENT_ID; const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
   if (!encryptionKey || !clientId || !clientSecret) return NextResponse.json({ error: 'A configuração OAuth do YouTube está pendente.' }, { status: 503 });
 
+  const { data: activeChannels, error: channelsError } = await supabase.from('channels').select('id').eq('status', 'active').eq('is_active', true);
+  if (channelsError) return NextResponse.json({ error: 'Não foi possível validar os canais ativos.' }, { status: 500 });
+  const activeChannelIds = (activeChannels ?? []).map(({ id }) => id);
+  if (!activeChannelIds.length) return NextResponse.json({ processed: 0, snapshots: 0, errors: [] });
   const { data: publications, error: publicationError } = await supabase.from('publications')
     .select('id,workspace_id,channel_id,platform_account_id,external_id,uploaded_at,created_at')
-    .eq('platform', 'youtube').not('external_id', 'is', null).in('status', ['published', 'scheduled', 'uploaded_private']).order('uploaded_at');
+    .in('channel_id', activeChannelIds).eq('platform', 'youtube').not('external_id', 'is', null).in('status', ['published', 'scheduled', 'uploaded_private']).order('uploaded_at');
   if (publicationError) return NextResponse.json({ error: 'Não foi possível carregar publicações para coletar métricas.' }, { status: 500 });
   if (!publications?.length) return NextResponse.json({ processed: 0, snapshots: 0, errors: [] });
 

@@ -67,6 +67,9 @@ export type Database = {
       }
       channels: {
         Row: {
+          archive_reason: string | null
+          archived_at: string | null
+          archived_by: string | null
           country_code: string
           created_at: string
           description: string | null
@@ -76,12 +79,16 @@ export type Database = {
           name: string
           niche: string | null
           slug: string
+          status: "active" | "archived"
           timezone: string
           updated_at: string
           visual_identity: Json
           workspace_id: string
         }
         Insert: {
+          archive_reason?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           country_code?: string
           created_at?: string
           description?: string | null
@@ -91,12 +98,16 @@ export type Database = {
           name: string
           niche?: string | null
           slug: string
+          status?: "active" | "archived"
           timezone?: string
           updated_at?: string
           visual_identity?: Json
           workspace_id: string
         }
         Update: {
+          archive_reason?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           country_code?: string
           created_at?: string
           description?: string | null
@@ -106,6 +117,7 @@ export type Database = {
           name?: string
           niche?: string | null
           slug?: string
+          status?: "active" | "archived"
           timezone?: string
           updated_at?: string
           visual_identity?: Json
@@ -120,6 +132,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      audit_logs: {
+        Row: { action: string; actor_user_id: string | null; channel_id: string | null; context: Json; created_at: string; id: number; reason: string | null; resource_id: string | null; resource_type: string; result: "success" | "blocked" | "failure"; workspace_id: string | null }
+        Insert: { action: string; actor_user_id?: string | null; channel_id?: string | null; context?: Json; created_at?: string; id?: number; reason?: string | null; resource_id?: string | null; resource_type: string; result: "success" | "blocked" | "failure"; workspace_id?: string | null }
+        Update: { action?: string; actor_user_id?: string | null; channel_id?: string | null; context?: Json; created_at?: string; id?: number; reason?: string | null; resource_id?: string | null; resource_type?: string; result?: "success" | "blocked" | "failure"; workspace_id?: string | null }
+        Relationships: []
+      }
+      channel_members: {
+        Row: { accepted_at: string | null; channel_id: string; created_at: string; id: string; invited_at: string | null; invited_by: string | null; role: Database["public"]["Enums"]["channel_member_role"]; status: Database["public"]["Enums"]["channel_member_status"]; updated_at: string; user_id: string; workspace_id: string }
+        Insert: { accepted_at?: string | null; channel_id: string; created_at?: string; id?: string; invited_at?: string | null; invited_by?: string | null; role: Database["public"]["Enums"]["channel_member_role"]; status?: Database["public"]["Enums"]["channel_member_status"]; updated_at?: string; user_id: string; workspace_id: string }
+        Update: { accepted_at?: string | null; channel_id?: string; created_at?: string; id?: string; invited_at?: string | null; invited_by?: string | null; role?: Database["public"]["Enums"]["channel_member_role"]; status?: Database["public"]["Enums"]["channel_member_status"]; updated_at?: string; user_id?: string; workspace_id?: string }
+        Relationships: []
+      }
+      invitation_channels: {
+        Row: { channel_id: string; created_at: string; invitation_id: string; role: Database["public"]["Enums"]["channel_member_role"]; workspace_id: string }
+        Insert: { channel_id: string; created_at?: string; invitation_id: string; role: Database["public"]["Enums"]["channel_member_role"]; workspace_id: string }
+        Update: { channel_id?: string; created_at?: string; invitation_id?: string; role?: Database["public"]["Enums"]["channel_member_role"]; workspace_id?: string }
+        Relationships: []
+      }
+      user_invitations: {
+        Row: { accepted_at: string | null; accepted_by: string | null; created_at: string; email: string; expires_at: string; id: string; invited_by: string; status: Database["public"]["Enums"]["invitation_status"]; token_hash: string; updated_at: string; workspace_id: string }
+        Insert: { accepted_at?: string | null; accepted_by?: string | null; created_at?: string; email: string; expires_at: string; id?: string; invited_by: string; status?: Database["public"]["Enums"]["invitation_status"]; token_hash: string; updated_at?: string; workspace_id: string }
+        Update: { accepted_at?: string | null; accepted_by?: string | null; created_at?: string; email?: string; expires_at?: string; id?: string; invited_by?: string; status?: Database["public"]["Enums"]["invitation_status"]; token_hash?: string; updated_at?: string; workspace_id?: string }
+        Relationships: []
+      }
+      workspace_setup: {
+        Row: { completed_at: string | null; created_at: string; master_user_id: string | null; setup_completed: boolean; updated_at: string; workspace_id: string }
+        Insert: { completed_at?: string | null; created_at?: string; master_user_id?: string | null; setup_completed?: boolean; updated_at?: string; workspace_id: string }
+        Update: { completed_at?: string | null; created_at?: string; master_user_id?: string | null; setup_completed?: boolean; updated_at?: string; workspace_id?: string }
+        Relationships: []
       }
       media_assets: {
         Row: {
@@ -390,17 +432,32 @@ export type Database = {
         Row: {
           created_at: string
           display_name: string | null
+          email: string | null
+          full_name: string | null
           id: string
+          avatar_url: string | null
+          status: "active" | "disabled"
+          updated_at: string
         }
         Insert: {
           created_at?: string
           display_name?: string | null
+          email?: string | null
+          full_name?: string | null
           id: string
+          avatar_url?: string | null
+          status?: "active" | "disabled"
+          updated_at?: string
         }
         Update: {
           created_at?: string
           display_name?: string | null
+          email?: string | null
+          full_name?: string | null
           id?: string
+          avatar_url?: string | null
+          status?: "active" | "disabled"
+          updated_at?: string
         }
         Relationships: []
       }
@@ -607,6 +664,7 @@ export type Database = {
       }
       scene_media_assets: {
         Row: {
+          channel_id: string
           created_at: string
           id: string
           linked_by: string
@@ -615,6 +673,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          channel_id: string
           created_at?: string
           id?: string
           linked_by: string
@@ -623,6 +682,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          channel_id?: string
           created_at?: string
           id?: string
           linked_by?: string
@@ -704,6 +764,7 @@ export type Database = {
       }
       script_scenes: {
         Row: {
+          channel_id: string
           duration_seconds: number
           id: string
           image_search_terms: string[]
@@ -721,6 +782,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          channel_id: string
           duration_seconds: number
           id?: string
           image_search_terms?: string[]
@@ -738,6 +800,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          channel_id?: string
           duration_seconds?: number
           id?: string
           image_search_terms?: string[]
@@ -929,18 +992,21 @@ export type Database = {
       source_categories: {
         Row: {
           category_id: string
+          channel_id: string
           created_at: string
           source_id: string
           workspace_id: string
         }
         Insert: {
           category_id: string
+          channel_id: string
           created_at?: string
           source_id: string
           workspace_id: string
         }
         Update: {
           category_id?: string
+          channel_id?: string
           created_at?: string
           source_id?: string
           workspace_id?: string
@@ -964,6 +1030,7 @@ export type Database = {
       }
       sources: {
         Row: {
+          channel_id: string | null
           created_at: string
           description: string | null
           id: string
@@ -976,6 +1043,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          channel_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -988,6 +1056,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          channel_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -1011,18 +1080,21 @@ export type Database = {
       }
       topic_sources: {
         Row: {
+          channel_id: string
           created_at: string
           source_id: string
           topic_id: string
           workspace_id: string
         }
         Insert: {
+          channel_id: string
           created_at?: string
           source_id: string
           topic_id: string
           workspace_id: string
         }
         Update: {
+          channel_id?: string
           created_at?: string
           source_id?: string
           topic_id?: string
@@ -1384,6 +1456,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      archive_channel: { Args: { p_channel_id: string; p_reason?: string | null }; Returns: undefined }
       begin_scene_voice_generation: {
         Args: { p_scene_id: string; p_speed: number; p_voice_id: string }
         Returns: boolean
@@ -1411,6 +1484,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      complete_workspace_setup: { Args: { p_expected_email: string; p_master_user_id: string; p_workspace_id: string }; Returns: undefined }
       complete_render_job: {
         Args: {
           p_duration_seconds: number
@@ -1448,6 +1522,7 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: undefined
       }
+      delete_empty_channel: { Args: { p_channel_id: string; p_reason?: string | null }; Returns: Json }
       extend_publication_job: {
         Args: { p_message_id: number; p_visibility_seconds?: number }
         Returns: boolean
@@ -1489,6 +1564,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      restore_channel: { Args: { p_channel_id: string }; Returns: undefined }
       start_video_production: {
         Args: { p_script_version_id: string }
         Returns: string
@@ -1506,6 +1582,9 @@ export type Database = {
       }
     }
     Enums: {
+      channel_member_role: "channel_admin" | "editor" | "viewer"
+      channel_member_status: "invited" | "active" | "suspended"
+      invitation_status: "pending" | "accepted" | "revoked" | "expired"
       media_asset_kind: "image" | "video" | "audio"
       platform_name: "youtube" | "tiktok"
       production_job_status:
@@ -1674,6 +1753,9 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      channel_member_role: ["channel_admin", "editor", "viewer"],
+      channel_member_status: ["invited", "active", "suspended"],
+      invitation_status: ["pending", "accepted", "revoked", "expired"],
       media_asset_kind: ["image", "video", "audio"],
       platform_name: ["youtube", "tiktok"],
       production_job_status: [

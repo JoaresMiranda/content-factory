@@ -1,12 +1,16 @@
 # Banco de dados — estrutura do Content Factory
 
-O schema Supabase permanece multi-workspace. `channels` foi ampliada; o canal Mergulho Curioso existente foi mantido. As novas tabelas têm `workspace_id`, RLS, UUIDs e timestamps:
+> **Estado:** o Supabase remoto ainda usa o schema anterior. Duas migrations multi-channel foram criadas localmente e não foram aplicadas: `20261202113000_scope_sources_to_channels.sql` e `20261202120000_multichannel_memberships_and_channel_lifecycle.sql`. Esta documentação descreve o resultado esperado quando ambas forem validadas e aplicadas. Nenhuma alteração de banco remoto foi feita.
+
+O schema Supabase permanece multi-workspace. As migrations existentes criam as estruturas abaixo com `workspace_id`, RLS, UUIDs e timestamps:
 
 - `categories`: categorias editoriais pertencentes a canal e workspace.
 - `sources`: fontes manuais, com enum `source_type`, URL única no workspace e acesso opcional.
 - `source_categories`: vínculo N:N entre fontes e categorias.
 - `topics`: pautas com canal, categoria opcional, contexto, referência, status, notas e dados de decisão.
 - `topic_sources`: vínculo N:N entre pautas e fontes.
+
+O modelo alvo separa autorização por canal via `channel_members`, identifica um master por `workspace_setup`, armazena convites com hash de token e audita operações administrativas. Fontes passam a ser canalizadas; relações compostas reforçam que pai e filho pertençam ao mesmo canal. A execução local do backfill ainda aguarda PostgreSQL/Supabase disponível.
 
 Chaves estrangeiras compostas impedem vincular canais, categorias, fontes ou pautas de workspaces diferentes; a categoria de uma pauta também precisa pertencer ao canal selecionado. Índices cobrem workspace/status, canal/categoria, fontes ativas e pesquisa textual por título. O campo `updated_at` é atualizado por trigger.
 
@@ -40,6 +44,12 @@ As migrations `20261125193709_sprint_07_youtube_publications.sql` e `20261125194
 
 `start_youtube_publication` aceita vídeos aprovados e contas conectadas do mesmo canal/workspace, e envia uma mensagem idempotente à PGMQ. Os RPCs de upload, sessão e retentativa ficam restritos a `service_role`. `disconnect_platform_account` valida owner/admin/editor, remove os tokens locais e registra a desconexão. As migrations foram conferidas no Supabase e os tipos foram regenerados.
 
-As migrations `20261125212622_sprint_08_analytics.sql` e `20261125212917_sprint_08_analytics_fk_indexes.sql` criam `video_metrics`, snapshots diários dos números por publicação no YouTube. RLS permite leitura apenas aos membros do workspace; `authenticated` não recebe escrita e o cron usa somente `service_role`. Os índices cobrem workspace/data, canal/data e as chaves estrangeiras compostas.
+As migrations `20261125212622_sprint_08_analytics.sql` e `20261125212917_sprint_08_analytics_fk_indexes.sql` criam `video_metrics`, snapshots diários dos números por publicação. RLS e escrita seguem o modelo legado até o cutover coordenado descrito pelas migrations multi-channel abaixo.
 
-No ambiente local, aplique com `npx supabase db reset` (apaga e recria o banco local) ou use o fluxo de migrações configurado do Supabase CLI. Não rode reset contra a produção.
+## Evolução multi-channel pendente de aplicação
+
+`20261202113000_scope_sources_to_channels.sql` duplica fontes compartilhadas por canal e remapeia referências; fontes sem relação que permita inferir o canal permanecem sem canal, preservadas para revisão pelo master.
+
+`20261202120000_multichannel_memberships_and_channel_lifecycle.sql` cria estado de setup/master, `channel_members`, convites, auditoria, estados active/archived, constraints compostas, políticas RLS/Storage, triggers de bloqueio e RPCs de arquivar/restaurar/excluir canal vazio. Também altera RPCs de geração/produção para validar o papel do canal. As policies legadas são removidas somente quando o conjunto esperado é identificado; policy desconhecida faz a migration abortar. Ainda é necessário validar o SQL em PostgreSQL, comparar policies reais e testar concorrência/RLS antes de aplicar.
+
+Não execute `db reset` em produção. O ambiente atual não dispõe de Supabase CLI e o daemon Docker local está parado; migrations, constraints e policies ainda não tiveram execução SQL real. Veja [plano de rollback](rollback-plan.md) antes de qualquer aplicação.

@@ -16,12 +16,23 @@ export async function proxy(request: NextRequest) {
       },
   });
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user && request.nextUrl.pathname !== '/login') {
+  const path = request.nextUrl.pathname;
+  const isPublicAuthRoute = path === '/login' || path === '/auth/callback' || path === '/invite';
+  if (!user && !isPublicAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);
   }
-  if (user && request.nextUrl.pathname === '/login') {
+  const hasGoogleIdentity = user?.identities?.some((identity) => identity.provider === 'google') || user?.app_metadata?.provider === 'google';
+  if (user && !hasGoogleIdentity && !isPublicAuthRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.searchParams.set('error', 'google');
+    const denied = NextResponse.redirect(url);
+    denied.cookies.delete('cf_channel_id');
+    return denied;
+  }
+  if (user && path === '/login') {
     const url = request.nextUrl.clone();
     url.pathname = '/';
     return NextResponse.redirect(url);

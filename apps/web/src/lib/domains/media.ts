@@ -3,14 +3,14 @@ import type { ContentContext } from './content';
 export const MEDIA_BUCKET = 'content-factory-media';
 
 export async function listMediaSceneOptions(ctx: ContentContext) {
-  const { data: scenes, error } = await ctx.supabase.from('script_scenes').select('id,position,script_version_id').eq('workspace_id', ctx.workspaceId).order('position').limit(500);
+  const { data: scenes, error } = await ctx.supabase.from('script_scenes').select('id,position,script_version_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('position').limit(500);
   if (error || !scenes?.length) return { data: [] as { id: string; label: string }[] };
   const versionIds = [...new Set(scenes.map((scene) => scene.script_version_id))];
   const { data: versions } = await ctx.supabase.from('script_versions').select('id,script_id,title,status').eq('workspace_id', ctx.workspaceId).in('id', versionIds);
   const scriptIds = [...new Set((versions ?? []).map((version) => version.script_id))];
-  const { data: scripts } = scriptIds.length ? await ctx.supabase.from('scripts').select('id,topic_id,channel_id').eq('workspace_id', ctx.workspaceId).in('id', scriptIds) : { data: [] };
+  const { data: scripts } = scriptIds.length ? await ctx.supabase.from('scripts').select('id,topic_id,channel_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('id', scriptIds) : { data: [] };
   const topicIds = [...new Set((scripts ?? []).map((script) => script.topic_id))];
-  const { data: topics } = topicIds.length ? await ctx.supabase.from('topics').select('id,title').eq('workspace_id', ctx.workspaceId).in('id', topicIds) : { data: [] };
+  const { data: topics } = topicIds.length ? await ctx.supabase.from('topics').select('id,title').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('id', topicIds) : { data: [] };
   const versionsById = new Map((versions ?? []).map((version) => [version.id, version]));
   const scriptsById = new Map((scripts ?? []).map((script) => [script.id, script]));
   const topicsById = new Map((topics ?? []).map((topic) => [topic.id, topic.title]));
@@ -23,6 +23,7 @@ export async function listMediaSceneOptions(ctx: ContentContext) {
 
 export async function listMediaAssets(ctx: ContentContext, filters: { q?: string; kind?: 'image' | 'video' | 'audio' } = {}) {
   let query = ctx.supabase.from('media_assets').select('*').eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).limit(200);
+  if (ctx.channelId) query = query.eq('channel_id', ctx.channelId);
   if (filters.kind) query = query.eq('kind', filters.kind);
   const q = filters.q?.trim().replace(/[^\p{L}\p{N}\s-]/gu, '').trim();
   if (q) query = query.or(`file_name.ilike.%${q}%,origin.ilike.%${q}%,author.ilike.%${q}%,license_name.ilike.%${q}%`);
@@ -31,12 +32,12 @@ export async function listMediaAssets(ctx: ContentContext, filters: { q?: string
 
   const assetIds = (data ?? []).map((asset) => asset.id);
   const [{ data: links }, { data: channels }] = await Promise.all([
-    assetIds.length ? ctx.supabase.from('scene_media_assets').select('media_asset_id,script_scene_id').eq('workspace_id', ctx.workspaceId).in('media_asset_id', assetIds) : Promise.resolve({ data: [] }),
-    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId),
+    assetIds.length ? ctx.supabase.from('scene_media_assets').select('media_asset_id,script_scene_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('media_asset_id', assetIds) : Promise.resolve({ data: [] }),
+    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).eq('id', ctx.channelId ?? ''),
   ]);
   const sceneIds = (links ?? []).map((link) => link.script_scene_id);
   const { data: scenes } = sceneIds.length
-    ? await ctx.supabase.from('script_scenes').select('id,position,script_version_id').eq('workspace_id', ctx.workspaceId).in('id', sceneIds)
+    ? await ctx.supabase.from('script_scenes').select('id,position,script_version_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('id', sceneIds)
     : { data: [] };
   const versionIds = [...new Set((scenes ?? []).map((scene) => scene.script_version_id))];
   const { data: versions } = versionIds.length
@@ -44,11 +45,11 @@ export async function listMediaAssets(ctx: ContentContext, filters: { q?: string
     : { data: [] };
   const scriptIds = [...new Set((versions ?? []).map((version) => version.script_id))];
   const { data: scripts } = scriptIds.length
-    ? await ctx.supabase.from('scripts').select('id,topic_id,channel_id').eq('workspace_id', ctx.workspaceId).in('id', scriptIds)
+    ? await ctx.supabase.from('scripts').select('id,topic_id,channel_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('id', scriptIds)
     : { data: [] };
   const topicIds = [...new Set((scripts ?? []).map((script) => script.topic_id))];
   const { data: topics } = topicIds.length
-    ? await ctx.supabase.from('topics').select('id,title').eq('workspace_id', ctx.workspaceId).in('id', topicIds)
+    ? await ctx.supabase.from('topics').select('id,title').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('id', topicIds)
     : { data: [] };
   const channelNames = new Map((channels ?? []).map((channel) => [channel.id, channel.name]));
   const topicsById = new Map((topics ?? []).map((topic) => [topic.id, topic.title]));
@@ -73,9 +74,9 @@ export async function listMediaAssets(ctx: ContentContext, filters: { q?: string
 
 export async function getSceneMedia(ctx: ContentContext, sceneIds: string[]) {
   if (!sceneIds.length) return { data: [] as { sceneId: string; asset: { id: string; file_name: string; kind: string; storage_path: string; source_url: string | null; license_name: string; author: string; attribution: string; signedUrl: string | null } }[] };
-  const { data: links, error } = await ctx.supabase.from('scene_media_assets').select('script_scene_id,media_asset_id').eq('workspace_id', ctx.workspaceId).in('script_scene_id', sceneIds);
+  const { data: links, error } = await ctx.supabase.from('scene_media_assets').select('script_scene_id,media_asset_id').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('script_scene_id', sceneIds);
   if (error || !links?.length) return { data: [] };
-  const { data: assets } = await ctx.supabase.from('media_assets').select('id,file_name,kind,storage_path,source_url,license_name,author,attribution').eq('workspace_id', ctx.workspaceId).in('id', links.map((link) => link.media_asset_id));
+  const { data: assets } = await ctx.supabase.from('media_assets').select('id,file_name,kind,storage_path,source_url,license_name,author,attribution').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').in('id', links.map((link) => link.media_asset_id));
   const assetMap = new Map((assets ?? []).map((asset) => [asset.id, asset]));
   const entries = links.flatMap((link) => {
     const asset = assetMap.get(link.media_asset_id); if (!asset) return [];

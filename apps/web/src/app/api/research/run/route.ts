@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Envie um JSON válido.' }, { status: 400 }); }
   const input = researchStartSchema.safeParse(body);
-  if (!input.success) return NextResponse.json({ error: 'Selecione um canal válido.' }, { status: 400 });
+  if (!input.success || !ctx.channelId || input.data.channelId !== ctx.channelId) return NextResponse.json({ error: 'A pesquisa deve usar o canal ativo.' }, { status: 400 });
 
   try {
     const result = await executeResearch({ ...ctx, channelId: input.data.channelId, startedBy: ctx.user.id, apiKey: openai.OPENAI_API_KEY, model: openai.OPENAI_MODEL });

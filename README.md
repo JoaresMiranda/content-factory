@@ -28,6 +28,10 @@ Plataforma web para organizar a pesquisa, criação, produção, revisão e publ
 
 O repositório usa npm workspaces e Turborepo. A Vercel hospeda a aplicação web e os crons; o worker roda separadamente como serviço de container contínuo. O worker não deve ser executado como função serverless.
 
+## Evolução arquitetural planejada
+
+As Sprints 01–08 continuam sendo a base do produto. A evolução multi-channel está em implementação local: o código e migrations estão preparados, mas ainda não foram aplicados ao Supabase. Produção permanece no modelo anterior até validação, backup, aplicação controlada e cutover. O progresso, gates e resultados estão em [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md), com diagnóstico em [auditoria arquitetural](docs/architecture-audit.md), desenho em [arquitetura multi-channel](docs/multi-channel-architecture.md) e procedimento em [implantação](docs/deployment.md) e [rollback](docs/rollback-plan.md).
+
 ## Requisitos
 
 - Node.js `>=22.12.0` e npm 11.
@@ -63,7 +67,7 @@ npx supabase link --project-ref <project-ref>
 npx supabase db push
 ```
 
-O cadastro público de usuários está desativado. Usuários e a associação inicial ao workspace precisam ser provisionados administrativamente. As tabelas de negócio usam RLS, com acesso limitado à associação e ao papel no workspace.
+O código em desenvolvimento usa login Google, bootstrap de master configurado no servidor e convites com acesso por canal. As migrations definem memberships, RLS e políticas Storage por canal, mas precisam ser validadas em ambiente Supabase antes de ativar deploy ou cutover. O modelo legado segue ativo no projeto remoto até a migração autorizada.
 
 ## Variáveis de ambiente
 
@@ -117,6 +121,14 @@ O workflow `.github/workflows/ci.yml` executa lint, typecheck, testes, build web
 ## Documentação complementar
 
 - [Especificação do projeto](PROJECT_SPEC.md)
+- [Solicitação de mudança arquitetural](ARCHITECTURE_CHANGE_REQUEST.md)
+- [Auditoria e proposta arquitetural](docs/architecture-audit.md)
+- [Autenticação e autorização](docs/authentication-and-authorization.md)
+- [Arquitetura multi-channel](docs/multi-channel-architecture.md)
+- [Configuração inicial e master](docs/initial-setup.md)
+- [Modelo de segurança e RLS](docs/security-model.md)
+- [Plano de migrations](docs/migration-plan.md)
+- [Implantação da arquitetura alvo](docs/deployment.md)
 - [Documentação do banco](docs/database.md)
 - [Documentação do deploy e Analytics](docs/sprint-08.md)
 - [Integrações externas](packages/integrations/README.md)

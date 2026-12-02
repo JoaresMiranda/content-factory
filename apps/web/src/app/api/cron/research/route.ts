@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (!openai) return NextResponse.json({ error: 'Integração OpenAI pendente.' }, { status: 503 });
   const supabase = createAdminClient();
   if (!supabase) return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_KEY não está configurada no servidor.' }, { status: 503 });
-  const { data: channels, error } = await supabase.from('channels').select('id,workspace_id').eq('is_active', true);
+  const { data: channels, error } = await supabase.from('channels').select('id,workspace_id').eq('status', 'active').eq('is_active', true);
   if (error) return NextResponse.json({ error: 'Não foi possível carregar os canais ativos.' }, { status: 500 });
 
   const results = [];

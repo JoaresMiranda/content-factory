@@ -12,8 +12,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ plat
   const ctx = await getContentContext();
   if ('error' in ctx) { destination.searchParams.set('error', ctx.error); return NextResponse.redirect(destination); }
   if (!['owner', 'admin', 'editor'].includes(ctx.role)) { destination.searchParams.set('error', 'Seu papel não pode conectar plataformas.'); return NextResponse.redirect(destination); }
-  const { data: channel } = await ctx.supabase.from('channels').select('id').eq('id', channelId).eq('workspace_id', ctx.workspaceId).maybeSingle();
-  if (!channel) { destination.searchParams.set('error', 'Canal não encontrado neste workspace.'); return NextResponse.redirect(destination); }
+  const { data: channel } = await ctx.supabase.from('channels').select('id,status').eq('id', channelId).eq('workspace_id', ctx.workspaceId).maybeSingle();
+  if (!channel || ctx.channelId !== channelId || channel.status !== 'active') { destination.searchParams.set('error', 'Selecione um canal ativo e autorizado antes de conectar a plataforma.'); return NextResponse.redirect(destination); }
   const config = getOAuthProviderConfig(platform);
   if (!config) { destination.searchParams.set('error', `Configure as credenciais e o callback ${platform.toUpperCase()} no ambiente do servidor.`); return NextResponse.redirect(destination); }
   try {

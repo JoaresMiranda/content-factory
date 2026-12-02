@@ -25,15 +25,16 @@ export async function registerMediaAssetAction(form: FormData) {
   });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Confira a origem, licença e autoria do arquivo.');
   const ctx = await getContentContext(); if ('error' in ctx) return fail(ctx.error);
+  if (!ctx.channelId || parsed.data.channelId !== ctx.channelId) return fail('A mídia precisa ser enviada para o canal ativo.');
   if (!['owner', 'admin', 'editor'].includes(ctx.role)) return fail('Seu papel não permite importar mídia.');
   const { data: channel } = await ctx.supabase.from('channels').select('id').eq('id', parsed.data.channelId).eq('workspace_id', ctx.workspaceId).maybeSingle();
   if (!channel) return fail('Canal não encontrado neste workspace.');
-  const prefix = `${ctx.workspaceId}/`;
-  if (!storagePath.startsWith(prefix) || !/^[0-9a-f-]{36}-[a-zA-Z0-9._-]+$/i.test(storagePath.slice(prefix.length))) return fail('Caminho de Storage inválido para este workspace.');
+  const prefix = `${ctx.workspaceId}/${ctx.channelId}/assets/`;
+  if (!storagePath.startsWith(prefix) || !/^[0-9a-f-]{36}-[a-zA-Z0-9._-]+$/i.test(storagePath.slice(prefix.length))) return fail('Caminho de Storage inválido para este canal.');
   const key = storagePath.slice(prefix.length);
-  const { data: objects, error: objectError } = await ctx.supabase.storage.from(MEDIA_BUCKET).list(ctx.workspaceId, { search: key, limit: 100 });
+  const { data: objects, error: objectError } = await ctx.supabase.storage.from(MEDIA_BUCKET).list(`${ctx.workspaceId}/${ctx.channelId}/assets`, { search: key, limit: 100 });
   const object = objects?.find((candidate) => candidate.name === key);
-  if (objectError || !object) return fail('O arquivo enviado não foi encontrado no bucket privado deste workspace.');
+  if (objectError || !object) return fail('O arquivo enviado não foi encontrado no bucket privado deste canal.');
   const actualMime = object.metadata && typeof object.metadata.mimetype === 'string' ? object.metadata.mimetype : mimeType;
   const actualSize = object.metadata && Number(object.metadata.size) > 0 ? Number(object.metadata.size) : fileSize;
   const actualKind = allowedFiles[actualMime];
@@ -59,12 +60,12 @@ export async function linkMediaAssetAction(form: FormData) {
   const ctx = await getContentContext(); if ('error' in ctx) return fail(ctx.error);
   if (!['owner', 'admin', 'editor'].includes(ctx.role)) return fail('Seu papel não permite vincular mídia a cenas.');
   const [{ data: asset }, { data: scene }] = await Promise.all([
-    ctx.supabase.from('media_assets').select('id,kind,workspace_id').eq('id', parsed.data.mediaAssetId).eq('workspace_id', ctx.workspaceId).maybeSingle(),
-    ctx.supabase.from('script_scenes').select('id,workspace_id').eq('id', parsed.data.sceneId).eq('workspace_id', ctx.workspaceId).maybeSingle(),
+    ctx.supabase.from('media_assets').select('id,kind,workspace_id,channel_id').eq('id', parsed.data.mediaAssetId).eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').maybeSingle(),
+    ctx.supabase.from('script_scenes').select('id,workspace_id,channel_id').eq('id', parsed.data.sceneId).eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').maybeSingle(),
   ]);
-  if (!asset || !scene || asset.workspace_id !== scene.workspace_id) return fail('O asset ou a cena não pertence a este workspace.');
+  if (!asset || !scene || asset.workspace_id !== scene.workspace_id || asset.channel_id !== scene.channel_id) return fail('O asset e a cena precisam pertencer ao mesmo canal ativo.');
   if (asset.kind !== 'image' && asset.kind !== 'video') return fail('Áudio não pode ser vinculado como asset visual de cena.');
-  const { error } = await ctx.supabase.from('scene_media_assets').upsert({ workspace_id: ctx.workspaceId, script_scene_id: scene.id, media_asset_id: asset.id, linked_by: ctx.user.id }, { onConflict: 'script_scene_id' });
+  const { error } = await ctx.supabase.from('scene_media_assets').upsert({ workspace_id: ctx.workspaceId, channel_id: scene.channel_id, script_scene_id: scene.id, media_asset_id: asset.id, linked_by: ctx.user.id }, { onConflict: 'script_scene_id' });
   if (error) return fail('Não foi possível vincular o asset à cena.');
   revalidatePath('/media'); revalidatePath('/scripts');
   redirect('/media?success=M%C3%ADdia%20vinculada%20%C3%A0%20cena.');

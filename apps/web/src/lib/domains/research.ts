@@ -20,13 +20,13 @@ export async function executeResearch(input: {
   model: string;
 }): Promise<ResearchExecution> {
   const { supabase, workspaceId, channelId, startedBy, apiKey, model } = input;
-  const { data: channel, error: channelError } = await supabase.from('channels').select('id,name,niche,language,is_active').eq('id', channelId).eq('workspace_id', workspaceId).maybeSingle();
-  if (channelError || !channel || !channel.is_active) throw new Error('Canal não encontrado ou inativo neste workspace.');
+  const { data: channel, error: channelError } = await supabase.from('channels').select('id,name,niche,language,is_active,status').eq('id', channelId).eq('workspace_id', workspaceId).maybeSingle();
+  if (channelError || !channel || !channel.is_active || channel.status !== 'active') throw new Error('Canal não encontrado ou arquivado neste workspace.');
 
   const [{ data: categories, error: categoryError }, { data: sources, error: sourceError }, { data: links, error: linkError }] = await Promise.all([
     supabase.from('categories').select('id,name,description').eq('channel_id', channelId).eq('workspace_id', workspaceId).eq('is_active', true),
-    supabase.from('sources').select('id,name,url,type').eq('workspace_id', workspaceId).eq('is_active', true),
-    supabase.from('source_categories').select('source_id,category_id').eq('workspace_id', workspaceId),
+    supabase.from('sources').select('id,name,url,type').eq('workspace_id', workspaceId).eq('channel_id', channelId).eq('is_active', true),
+    supabase.from('source_categories').select('source_id,category_id').eq('workspace_id', workspaceId).eq('channel_id', channelId),
   ]);
   if (categoryError || sourceError || linkError) throw new Error('Não foi possível carregar fontes e categorias do canal.');
   const sourceCategoryIds = new Map<string, Set<string>>();
@@ -83,7 +83,7 @@ export async function executeResearch(input: {
         } catch { return []; }
       }))];
       if (sourceIds.length) {
-        const { error: linkInsertError } = await supabase.from('topic_sources').insert(sourceIds.map((source_id) => ({ workspace_id: workspaceId, topic_id: topic.id, source_id })));
+        const { error: linkInsertError } = await supabase.from('topic_sources').insert(sourceIds.map((source_id) => ({ workspace_id: workspaceId, channel_id: channelId, topic_id: topic.id, source_id })));
         if (linkInsertError) throw new Error('A pauta foi criada, mas não foi possível vincular suas fontes.');
       }
       findingsCreated++;

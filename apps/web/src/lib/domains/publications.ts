@@ -2,14 +2,14 @@ import type { ContentContext } from './content';
 
 export async function listPublicationData(ctx: ContentContext) {
   const [accountsResult, videosResult, publicationsResult] = await Promise.all([
-    ctx.supabase.from('platform_accounts').select('id,channel_id,platform,display_name,connection_status').eq('workspace_id', ctx.workspaceId),
-    ctx.supabase.from('videos').select('id,channel_id,script_version_id,status,video_storage_path,thumbnail_storage_path,duration_seconds,created_at').eq('workspace_id', ctx.workspaceId).eq('status', 'approved').order('created_at', { ascending: false }).limit(100),
-    ctx.supabase.from('publications').select('id,video_id,platform_account_id,status,title,visibility,scheduled_at,external_id,external_url,last_error,created_at,uploaded_at').eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).limit(100),
+    ctx.supabase.from('platform_accounts').select('id,channel_id,platform,display_name,connection_status').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? ''),
+    ctx.supabase.from('videos').select('id,channel_id,script_version_id,status,video_storage_path,thumbnail_storage_path,duration_seconds,created_at').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').eq('status', 'approved').order('created_at', { ascending: false }).limit(100),
+    ctx.supabase.from('publications').select('id,video_id,platform_account_id,status,title,visibility,scheduled_at,external_id,external_url,last_error,created_at,uploaded_at').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('created_at', { ascending: false }).limit(100),
   ]);
   if (accountsResult.error || videosResult.error || publicationsResult.error) return { error: 'Não foi possível carregar as contas e publicações do workspace.' };
   const [allVideosResult, channelsResult] = await Promise.all([
     (publicationsResult.data ?? []).length ? ctx.supabase.from('videos').select('id,channel_id,script_version_id').eq('workspace_id', ctx.workspaceId).in('id', publicationsResult.data.map(({ video_id }) => video_id)) : Promise.resolve({ data: [], error: null }),
-    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId),
+    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).eq('id', ctx.channelId ?? ''),
   ]);
   if (allVideosResult.error || channelsResult.error) return { error: 'Não foi possível carregar as publicações existentes.' };
   const allVideos = allVideosResult.data;

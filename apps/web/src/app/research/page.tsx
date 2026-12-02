@@ -11,8 +11,8 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
   const ctx = await getContentContext();
   if ('error' in ctx) return <AdminShell title="Pesquisa" description="Descubra pautas com fontes cadastradas e análise assistida por IA." activePath="/research"><Notice error={ctx.error} /></AdminShell>;
   const [{ data: channels }, { data: runs, error }] = await Promise.all([
-    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).eq('is_active', true).order('name'),
-    ctx.supabase.from('research_runs').select('*').eq('workspace_id', ctx.workspaceId).order('started_at', { ascending: false }).limit(20),
+    ctx.supabase.from('channels').select('id,name').eq('workspace_id', ctx.workspaceId).eq('status', 'active').eq('id', ctx.channelId ?? ''),
+    ctx.supabase.from('research_runs').select('*').eq('workspace_id', ctx.workspaceId).eq('channel_id', ctx.channelId ?? '').order('started_at', { ascending: false }).limit(20),
   ]);
   const configured = Boolean(getOpenAIEnv());
   const canRun = ['owner', 'admin', 'editor'].includes(ctx.role);

@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
 import { Sidebar } from './sidebar';
 import { signOut } from '@/lib/auth/actions';
+import { getContentContext } from '@/lib/domains/content';
 
-export function AdminShell({ title, description, activePath, children, actions }: { title: string; description: string; activePath: string; children: ReactNode; actions?: ReactNode }) {
-  return <div className="flex min-h-screen"><Sidebar activePath={activePath} /><main className="min-w-0 flex-1 px-5 py-6 md:px-10 md:py-8">
+export async function AdminShell({ title, description, activePath, children, actions }: { title: string; description: string; activePath: string; children: ReactNode; actions?: ReactNode }) {
+  const ctx = await getContentContext();
+  const channels = 'error' in ctx ? [] : ctx.channels;
+  const activeChannel = 'error' in ctx ? null : channels.find((channel) => channel.id === ctx.channelId);
+  return <div className="flex min-h-screen"><Sidebar activePath={activePath} channels={channels} currentChannelId={activeChannel?.id} /><main className="min-w-0 flex-1 px-5 py-6 md:px-10 md:py-8">
     <div className="mb-6 flex items-center justify-between md:hidden"><a href="/" className="font-bold">Content Factory</a><form action={signOut}><button className="text-sm font-medium text-slate-500">Sair da conta</button></form></div>
-    <header className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-slate-500">Workspace · Mergulho Curioso</p><h1 className="mt-1 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500">{description}</p></div>{actions}</header>{children}
+    <header className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-slate-500">{activeChannel ? `Canal · ${activeChannel.name}` : 'Administração global'}</p><h1 className="mt-1 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500">{description}</p></div>{actions}</header>{('error' in ctx ? false : ctx.channelStatus === 'archived') && <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Este canal está arquivado. O histórico permanece acessível em modo somente leitura; restaure o canal para retomar operações.</p>}{children}
   </main></div>;
 }
 

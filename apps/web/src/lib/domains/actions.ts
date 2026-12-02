@@ -15,16 +15,25 @@ export async function saveChannelAction(form: FormData) {
   const data = { id: text(form, 'id') || undefined, name: text(form, 'name'), slug: text(form, 'slug') || undefined, description: text(form, 'description'), niche: text(form, 'niche'), language: text(form, 'language'), countryCode: text(form, 'countryCode'), timezone: text(form, 'timezone'), isActive: checked(form, 'isActive'), visualPrimaryColor: text(form, 'visualPrimaryColor') || '#087e8b' };
   const parsed = channelInputSchema.safeParse(data); if (!parsed.success) return fail('/channels', parsed.error.issues[0]?.message ?? 'Confira os campos do canal.');
   const ctx = await getContentContext(); if ('error' in ctx) return fail('/channels', ctx.error);
-  if (!['owner', 'admin'].includes(ctx.role)) return fail('/channels', 'Seu papel não permite gerenciar canais.');
+  if (!ctx.isMaster && (!ctx.channelId || ctx.channelRole !== 'channel_admin' || !data.id || data.id !== ctx.channelId)) return fail('/channels', 'Somente o master cria canais; administradores editam apenas o canal ativo.');
   const result = await saveChannel(ctx, parsed.data); if ('error' in result) return fail('/channels', result.error ?? 'Não foi possível concluir a operação.');
   revalidatePath('/channels'); revalidatePath('/'); done('/channels', 'Canal salvo.');
 }
 
 export async function toggleChannelAction(form: FormData) {
   const ctx = await getContentContext(); if ('error' in ctx) return fail('/channels', ctx.error);
-  if (!['owner', 'admin'].includes(ctx.role)) return fail('/channels', 'Seu papel não permite gerenciar canais.');
+  if (!ctx.isMaster && (!ctx.channelId || ctx.channelRole !== 'channel_admin' || text(form, 'id') !== ctx.channelId)) return fail('/channels', 'Você não pode arquivar ou restaurar este canal.');
   const result = await setChannelActive(ctx, text(form, 'id'), checked(form, 'isActive'));
   if ('error' in result) return fail('/channels', result.error ?? 'Não foi possível concluir a operação.'); revalidatePath('/channels'); done('/channels', 'Status do canal atualizado.');
+}
+
+export async function deleteEmptyChannelAction(form: FormData) {
+  const ctx = await getContentContext(); if ('error' in ctx) return fail('/channels', ctx.error);
+  if (!ctx.isMaster) return fail('/channels', 'Somente o master pode excluir um canal vazio.');
+  const { data, error } = await ctx.supabase.rpc('delete_empty_channel', { p_channel_id: text(form, 'id'), p_reason: text(form, 'reason') || null });
+  if (error) return fail('/channels', 'Não foi possível excluir o canal.');
+  if (!data.deleted) return fail('/channels', data.reason ?? 'A exclusão foi bloqueada por dependências.');
+  revalidatePath('/channels'); revalidatePath('/'); done('/channels', 'Canal vazio excluído.');
 }
 
 export async function saveCategoryAction(form: FormData) {

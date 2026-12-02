@@ -23,8 +23,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ plat
   try {
     const state = verifyState(stateCookie);
     if (state.platform !== platform || state.userId !== ctx.user.id || !['owner','admin','editor'].includes(ctx.role)) throw new Error('OAuth state mismatch');
-    const { data: channel } = await ctx.supabase.from('channels').select('id').eq('id', state.channelId).eq('workspace_id', state.workspaceId).maybeSingle();
-    if (!channel || ctx.workspaceId !== state.workspaceId) throw new Error('Workspace changed');
+    const { data: channel } = await ctx.supabase.from('channels').select('id,status').eq('id', state.channelId).eq('workspace_id', state.workspaceId).maybeSingle();
+    if (!channel || channel.status !== 'active' || ctx.workspaceId !== state.workspaceId || ctx.channelId !== state.channelId) throw new Error('Channel context changed or archived');
 
     let externalId: string; let displayName: string; let scopes: string[]; let accessToken: string; let refreshToken: string | null; let expiresIn: number; let refreshExpiresIn: number | null = null;
     if (platform === 'youtube') {
@@ -54,6 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ plat
       refresh_token_expires_at: refreshExpiresIn ? new Date(Date.now() + refreshExpiresIn * 1000).toISOString() : null, updated_at: new Date().toISOString(),
     });
     if (secretError) throw new Error('Não foi possível armazenar os tokens OAuth com segurança.');
+    await admin.from('audit_logs').insert({ workspace_id: state.workspaceId, channel_id: channel.id, actor_user_id: ctx.user.id, action: 'channel.integration_connected', resource_type: 'platform_account', resource_id: account.id, result: 'success', context: { platform } });
     const successUrl = new URL('/settings', origin); successUrl.searchParams.set('success', `${platform === 'youtube' ? 'YouTube' : 'TikTok'} conectado ao canal.`);
     return NextResponse.redirect(successUrl);
   } catch {

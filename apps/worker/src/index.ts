@@ -32,9 +32,14 @@ async function downloadAsset(path: string, outputPath: string) {
   await writeFile(outputPath, Buffer.from(await data.arrayBuffer()));
 }
 
+async function assertActiveChannel(channelId: string) {
+  const { data, error } = await supabase.from('channels').select('status').eq('id', channelId).maybeSingle();
+  if (error || data?.status !== 'active') throw new Error('Canal arquivado ou indisponível; operação interrompida.');
+}
+
 async function processJob(jobId: string, workspaceId: string, messageId: number, attempt: number) {
   const workDir = await mkdtemp(join(tmpdir(), 'content-factory-render-'));
-  const paths = [`${workspaceId}/renders/${jobId}/video.mp4`, `${workspaceId}/renders/${jobId}/thumbnail.jpg`];
+    const paths = [`${workspaceId}/renders/${jobId}/video.mp4`, `${workspaceId}/renders/${jobId}/thumbnail.jpg`];
   const heartbeat = setInterval(() => {
     void supabase.rpc('extend_render_job', { p_message_id: messageId, p_visibility_seconds: env.WORKER_VISIBILITY_SECONDS })
       .then(({ error }) => { if (error) log('heartbeat_failed', { jobId, message: error.message }); });
@@ -45,9 +50,10 @@ async function processJob(jobId: string, workspaceId: string, messageId: number,
     const [{ data: version, error: versionError }, { data: scenes, error: scenesError }, { data: channel, error: channelError }] = await Promise.all([
       supabase.from('script_versions').select('title,estimated_duration_seconds').eq('id', job.script_version_id).eq('workspace_id', workspaceId).single(),
       supabase.from('script_scenes').select('id,position,duration_seconds,narration,narration_audio_asset_id').eq('script_version_id', job.script_version_id).eq('workspace_id', workspaceId).order('position'),
-      supabase.from('channels').select('name,visual_identity').eq('id', job.channel_id).eq('workspace_id', workspaceId).single(),
+      supabase.from('channels').select('name,visual_identity,status').eq('id', job.channel_id).eq('workspace_id', workspaceId).single(),
     ]);
     if (versionError || scenesError || channelError || !version || !scenes || !channel) throw new Error('Não foi possível carregar os dados do roteiro e do canal.');
+    await assertActiveChannel(job.channel_id);
     const { data: links, error: linksError } = await supabase.from('scene_media_assets').select('script_scene_id,media_asset_id').eq('workspace_id', workspaceId).in('script_scene_id', scenes.map(({ id }) => id));
     if (linksError) throw new Error('Não foi possível carregar os visuais associados às cenas.');
     const assetIds = [...new Set([...(links ?? []).map((link) => link.media_asset_id), ...scenes.flatMap((scene) => scene.narration_audio_asset_id ? [scene.narration_audio_asset_id] : [])])];
@@ -70,6 +76,9 @@ async function processJob(jobId: string, workspaceId: string, messageId: number,
     const output = await renderVideo({ jobId, title: version.title, channelName: channel.name, primaryColor, scenes: renderScenes }, workDir);
     const videoBytes = await readFile(output.videoPath);
     const thumbnailBytes = await readFile(output.thumbnailPath);
+    await assertActiveChannel(job.channel_id);
+    const channelPrefix = `${workspaceId}/${job.channel_id}/renders/${jobId}`;
+    paths[0] = `${channelPrefix}/video.mp4`; paths[1] = `${channelPrefix}/thumbnail.jpg`;
     const [videoUpload, thumbUpload] = await Promise.all([
       supabase.storage.from(bucket).upload(paths[0], videoBytes, { contentType: 'video/mp4', upsert: true }),
       supabase.storage.from(bucket).upload(paths[1], thumbnailBytes, { contentType: 'image/jpeg', upsert: true }),
@@ -99,6 +108,7 @@ async function processPublication(publicationId: string, workspaceId: string, me
   try {
     const { data: publication, error: publicationError } = await supabase.from('publications').select('id,workspace_id,channel_id,video_id,platform_account_id,title,description,hashtags,visibility,scheduled_at,external_id').eq('id', publicationId).eq('workspace_id', workspaceId).single();
     if (publicationError || !publication) throw new Error('Publicação não encontrada para o worker.');
+    await assertActiveChannel(publication.channel_id);
     const [{ data: account, error: accountError }, { data: secret, error: secretError }, { data: video, error: videoError }] = await Promise.all([
       supabase.from('platform_accounts').select('id,platform,connection_status').eq('id', publication.platform_account_id).eq('workspace_id', workspaceId).single(),
       supabase.from('platform_account_secrets').select('access_token_ciphertext,refresh_token_ciphertext,access_token_expires_at,refresh_token_expires_at').eq('platform_account_id', publication.platform_account_id).eq('workspace_id', workspaceId).single(),
@@ -130,6 +140,7 @@ async function processPublication(publicationId: string, workspaceId: string, me
       const { data: file, error: downloadError } = await supabase.storage.from(bucket).download(video.video_storage_path);
       if (downloadError || !file) throw new Error('Não foi possível baixar o vídeo de Storage.');
       const videoBytes = new Uint8Array(await file.arrayBuffer());
+      await assertActiveChannel(publication.channel_id);
       const resumableUri = storedSession?.resumable_uri_ciphertext ? decryptOAuthToken(storedSession.resumable_uri_ciphertext, env.OAUTH_TOKEN_ENCRYPTION_KEY) : undefined;
       const result = await uploadYouTubeVideo({
         accessToken, bytes: videoBytes, title: publication.title, description: publication.description, tags: publication.hashtags,
