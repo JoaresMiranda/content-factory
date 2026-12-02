@@ -1485,6 +1485,10 @@ export type Database = {
         Returns: undefined
       }
       complete_workspace_setup: { Args: { p_expected_email: string; p_master_user_id: string; p_workspace_id: string }; Returns: undefined }
+      update_workspace_user_channels: { Args: { p_actor_user_id: string; p_channel_ids: string[]; p_target_user_id: string; p_workspace_id: string }; Returns: undefined }
+      transfer_workspace_master: { Args: { p_actor_user_id: string; p_former_master_channel_ids: string[]; p_target_user_id: string; p_workspace_id: string }; Returns: undefined }
+      remove_workspace_user: { Args: { p_actor_user_id: string; p_target_user_id: string; p_workspace_id: string }; Returns: undefined }
+      revoke_workspace_invitation: { Args: { p_actor_user_id: string; p_invitation_id: string; p_workspace_id: string }; Returns: undefined }
       complete_render_job: {
         Args: {
           p_duration_seconds: number

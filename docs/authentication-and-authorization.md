@@ -28,6 +28,12 @@ O convite contém e-mail normalizado, expiração, estado e as atribuições aos
 
 O fluxo local gera token aleatório, armazena somente SHA-256 e consome o convite por RPC de service role após login Google verificado. Convites aceitos são de uso único e expiram em sete dias. O comportamento ainda requer teste integrado em staging, inclusive revogação e identidade conflitante.
 
+## Administração de usuários pelo master
+
+A área `/users`, visível somente ao master, lista usuários do workspace, permite atualizar os canais de cada usuário padrão, revogar convites pendentes e transferir explicitamente o papel Master. O formulário de transferência define também quais canais o master anterior manterá como usuário padrão. A transferência é atômica e auditada; permanece um único master por workspace.
+
+A ação “Excluir acesso deste workspace” suspende os memberships e revoga convites pendentes para a identidade naquele workspace. Ela não exclui `auth.users` nem o perfil global, pois a conta pode participar de outros workspaces e as referências são necessárias para manter a auditoria. As mutações usam RPCs `SECURITY DEFINER`, executáveis apenas por `service_role`; cada RPC confere novamente o master ativo, o workspace e os canais recebidos.
+
 ## Contexto de requisição
 
 O contexto autenticado deve resolver `user_id`, workspace autorizado, canal selecionado e papel nesse canal. Seleção de canal no cliente nunca autoriza: o servidor confere membership para cada solicitação e IDs relacionados. Queries, caches e opções de formulário sempre incluem canal. A lista de canais disponíveis é derivada do membership; master pode consultar todos os canais do workspace.

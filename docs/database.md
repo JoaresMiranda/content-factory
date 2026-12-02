@@ -1,6 +1,6 @@
 # Banco de dados — estrutura do Content Factory
 
-> **Estado:** o Supabase remoto ainda usa o schema anterior. Duas migrations multi-channel foram criadas localmente e não foram aplicadas: `20261202113000_scope_sources_to_channels.sql` e `20261202120000_multichannel_memberships_and_channel_lifecycle.sql`. Esta documentação descreve o resultado esperado quando ambas forem validadas e aplicadas. Nenhuma alteração de banco remoto foi feita.
+> **Estado:** as migrations multi-channel até `20261202150000` foram aplicadas ao Supabase remoto e alinhadas localmente conforme o histórico operacional abaixo. A migration de administração de usuários `20261202160000_workspace_user_management.sql` é nova e ainda precisa ser aplicada antes de publicar os controles correspondentes.
 
 O schema Supabase permanece multi-workspace. As migrations existentes criam as estruturas abaixo com `workspace_id`, RLS, UUIDs e timestamps:
 
@@ -53,6 +53,8 @@ As migrations `20261125212622_sprint_08_analytics.sql` e `20261125212917_sprint_
 `20261202120000_multichannel_memberships_and_channel_lifecycle.sql` cria estado de setup/master, `channel_members`, convites, auditoria, estados active/archived, constraints compostas, políticas RLS/Storage, triggers de bloqueio e RPCs de arquivar/restaurar/excluir canal vazio. Também altera RPCs de geração/produção para validar o papel do canal. As policies legadas são removidas somente quando o conjunto esperado é identificado; policy desconhecida faz a migration abortar.
 
 `20261202130000_grant_service_role_multichannel_access.sql` concede ao `service_role` as permissões SQL explícitas usadas pelos fluxos server-side de setup, convites e auditoria. `20261202140000_grant_service_role_bootstrap_writes.sql` permite somente a leitura/criação do workspace inicial e a atualização dos campos de nome do perfil pelo servidor. `20261202150000_grant_service_role_profile_lookup.sql` libera apenas a coluna `profiles.id` ao serviço para filtrar essa atualização; demais dados do perfil continuam sem SELECT para `service_role`. `anon` não recebe acesso a `workspace_setup`; a leitura por `authenticated` continua restrita pela policy `workspace_setup_read_master`.
+
+`20261202160000_workspace_user_management.sql` adiciona RPCs server-only para atualizar canais de usuários padrão, transferir o Master, suspender o acesso ao workspace e revogar convites. A transferência mantém exatamente um Master e registra a operação em `audit_logs`. A remoção é limitada ao workspace: suspende memberships e preserva a identidade Auth e o histórico. A migration libera ao `service_role` somente as colunas de perfil e memberships necessárias para a listagem administrativa. Esta migration ainda não foi aplicada ao banco remoto.
 
 Não execute `db reset` em produção. O Supabase CLI está instalado e autenticado. A URL de Session Pooler Supabase (IPv4) é necessária para acessar o banco nesta rede.
 

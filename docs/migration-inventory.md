@@ -15,6 +15,7 @@
 - A implementação local agora usa login Google em `/login`, callback PKCE do Supabase e proxy que exige identidade Google nas rotas protegidas.
 - `getContentContext()` resolve canais visíveis, master, membership e seleção em cookie HTTP-only.
 - Foram adicionados bootstrap inicial, convites Google com hash de token, tela de seleção e tela de usuários.
+- A tela de usuários também oferece edição de canais, transferência auditada do Master, revogação de convites e remoção de acesso por workspace. As RPCs correspondentes estão na migration `20261202160000_workspace_user_management.sql` e precisam ser aplicadas no Supabase antes do deploy que usa esses controles.
 - Não confundir o código local com o serviço remoto: as migrations estão pendentes e o provider Google/variáveis de produção ainda não foram conferidos.
 
 ## Entidades e políticas atuais

@@ -18,6 +18,7 @@
 | Criar/remover canais | administrar | sem acesso | negar |
 | Dados do canal atribuído | administrar todos | administrar o canal | negar |
 | Criar usuários e atribuir canais | administrar | sem acesso | negar |
+| Alterar canais, revogar convite ou remover acesso | administrar | sem acesso | negar |
 | Segredos OAuth e sessões de upload | via fluxo de servidor validado | via fluxo validado e escopado | negar |
 
 Formalizar permissões de cada transição de estado durante a implementação. RLS não substitui regras de negócio de aprovação/publicação.
@@ -43,6 +44,10 @@ Worker, cron, OAuth callback e administração podem precisar de service role. A
 - Nenhuma policy `USING (true)` nem policy antiga por workspace que amplie acesso.
 - Usuário Auth sem convite não alcança dados; usuário padrão de canal A não alcança B nem pode criar usuários/canais.
 - Auditoria de todas as funções `SECURITY DEFINER`, grants e endpoints que usam service role.
+
+## Gerenciamento de usuários
+
+As ações da tela `/users` são exclusivas do master. A transferência de master atualiza a linha única de `workspace_setup` dentro de transação serializada e registra o novo master e canais mantidos pelo master anterior. A remoção suspende os memberships no workspace e revoga convites pendentes, sem excluir a identidade Auth global. As RPCs `update_workspace_user_channels`, `transfer_workspace_master`, `remove_workspace_user` e `revoke_workspace_invitation` exigem `service_role`, validam o master ativo no próprio banco e gravam `audit_logs`.
 
 ## Referências
 
